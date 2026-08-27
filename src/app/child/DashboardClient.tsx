@@ -1,10 +1,17 @@
 'use client';
 
 import { useState } from 'react';
-import { requestRedemption } from '@/lib/actions';
+import { requestRedemption, proposeReward } from '@/lib/actions';
 
 type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
-type Transaction = { id: string; amount: number; reason: string | null; tag: { name: string } | null; timestamp: Date };
+type Transaction = { 
+  id: string; 
+  amount: number; 
+  reason: string | null; 
+  tag: { name: string } | null; 
+  timestamp: Date;
+  createdBy?: { name: string } | null;
+};
 type Redemption = { id: string; status: string; reward: { title: string } };
 
 export default function ChildDashboardClient({
@@ -23,6 +30,10 @@ export default function ChildDashboardClient({
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
 
+  const [proposeTitle, setProposeTitle] = useState('');
+  const [proposeCost, setProposeCost] = useState<number>(10);
+  const [proposing, setProposing] = useState(false);
+
   const handleRedeem = async (rewardId: string) => {
     setLoadingId(rewardId);
     setError('');
@@ -32,6 +43,17 @@ export default function ChildDashboardClient({
       setError(err.message);
     }
     setLoadingId(null);
+  };
+
+  const handlePropose = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!proposeTitle || proposeCost <= 0) return;
+    setProposing(true);
+    await proposeReward({ title: proposeTitle, pointsCost: proposeCost, proposedById: childId });
+    setProposeTitle('');
+    setProposeCost(10);
+    setProposing(false);
+    alert("Reward proposed! A parent will review it soon.");
   };
 
   return (
@@ -49,7 +71,7 @@ export default function ChildDashboardClient({
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
         <div>
           <h2 style={{ marginBottom: '1.5rem' }}>Rewards Store</h2>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginBottom: '3rem' }}>
             {rewards.length === 0 && <p className="text-muted">No rewards available yet.</p>}
             {rewards.map(reward => (
               <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column' }}>
@@ -65,6 +87,24 @@ export default function ChildDashboardClient({
                 </button>
               </div>
             ))}
+          </div>
+
+          <div className="glass-panel" style={{ padding: '2rem' }}>
+            <h3 style={{ marginBottom: '1rem' }}>Want something else?</h3>
+            <p className="text-muted" style={{ marginBottom: '1.5rem' }}>Propose a new reward to your parents!</p>
+            <form onSubmit={handlePropose} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end' }}>
+              <div style={{ flex: 2 }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reward Name</label>
+                <input required type="text" className="input-field" value={proposeTitle} onChange={e => setProposeTitle(e.target.value)} placeholder="e.g. New Toy" />
+              </div>
+              <div style={{ flex: 1 }}>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points Cost</label>
+                <input required type="number" min="1" className="input-field" value={proposeCost || ''} onChange={e => setProposeCost(Number(e.target.value))} />
+              </div>
+              <button type="submit" className="btn btn-primary" disabled={proposing}>
+                {proposing ? 'Sending...' : 'Propose'}
+              </button>
+            </form>
           </div>
         </div>
 
@@ -95,11 +135,18 @@ export default function ChildDashboardClient({
             <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Points</h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               {transactions.length === 0 && <p className="text-muted">No activity yet.</p>}
-              {transactions.slice(0, 5).map(tx => (
+              {transactions.slice(0, 10).map(tx => (
                 <div key={tx.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between' }}>
                   <div>
                     <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || 'Manual'}</div>
-                    <div className="text-muted" style={{ fontSize: '0.8rem' }}>{tx.reason}</div>
+                    <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                      {tx.reason}
+                      {tx.createdBy && (
+                        <div style={{ color: 'var(--primary)', marginTop: '0.2rem', fontWeight: 'bold' }}>
+                          (By {tx.createdBy.name})
+                        </div>
+                      )}
+                    </div>
                   </div>
                   <div style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold' }}>
                     {tx.amount > 0 ? '+' : ''}{tx.amount}

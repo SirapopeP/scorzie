@@ -6,15 +6,28 @@ import { addPoints, updateRedemptionStatus } from '@/lib/actions';
 type User = { id: string; name: string; pointsBalance: number };
 type Tag = { id: string; name: string; type: string };
 type Redemption = { id: string; status: string; reward: { title: string; pointsCost: number }; child: { name: string } };
+type Transaction = { 
+  id: string; 
+  amount: number; 
+  reason: string | null; 
+  tag: { name: string } | null; 
+  timestamp: Date;
+  createdBy?: { name: string } | null;
+  userId: string;
+};
 
 export default function DashboardClient({ 
   childrenUsers, 
   tags,
-  pendingRedemptions
+  pendingRedemptions,
+  parentId,
+  transactions
 }: { 
   childrenUsers: User[]; 
   tags: Tag[];
   pendingRedemptions: Redemption[];
+  parentId: string;
+  transactions: Transaction[];
 }) {
   const [selectedChild, setSelectedChild] = useState<User | null>(null);
   const [amount, setAmount] = useState<number>(0);
@@ -37,6 +50,7 @@ export default function DashboardClient({
       reason,
       tagId: selectedTagId || undefined,
       newTagName: newTagName || undefined,
+      createdById: parentId,
     });
 
     setSelectedChild(null);
@@ -48,7 +62,7 @@ export default function DashboardClient({
   };
 
   const handleApprove = async (id: string, isApproved: boolean) => {
-    await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED');
+    await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED', parentId);
   };
 
   return (
@@ -84,6 +98,26 @@ export default function DashboardClient({
             </div>
             <button className="btn btn-primary" onClick={() => { setSelectedChild(child); setActionType('ADD'); }}>Give Points</button>
             <button className="btn btn-danger" style={{ marginLeft: '0.5rem' }} onClick={() => { setSelectedChild(child); setActionType('DEDUCT'); }}>Deduct Points</button>
+            
+            <div style={{ marginTop: '2rem', textAlign: 'left' }}>
+              <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>Recent Activity</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                {transactions.filter(tx => tx.userId === child.id).slice(0, 5).map(tx => (
+                  <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--background-start)', borderRadius: '6px' }}>
+                    <div>
+                      <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || 'Manual'}</span>
+                      <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
+                        {new Date(tx.timestamp).toLocaleDateString('en-GB')} {tx.createdBy && `(by ${tx.createdBy.name})`}
+                      </div>
+                    </div>
+                    <span style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold', fontSize: '1rem' }}>
+                      {tx.amount > 0 ? '+' : ''}{tx.amount}
+                    </span>
+                  </div>
+                ))}
+                {transactions.filter(tx => tx.userId === child.id).length === 0 && <span className="text-muted" style={{ fontSize: '0.85rem' }}>No activity yet.</span>}
+              </div>
+            </div>
           </div>
         ))}
       </div>

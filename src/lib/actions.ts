@@ -35,6 +35,7 @@ export async function addPoints(data: {
   reason?: string;
   tagId?: string;
   newTagName?: string;
+  createdById?: string;
 }) {
   let finalTagId = data.tagId;
 
@@ -53,6 +54,7 @@ export async function addPoints(data: {
         amount: data.amount,
         reason: data.reason,
         tagId: finalTagId,
+        createdById: data.createdById,
       },
     }),
     prisma.user.update({
@@ -71,7 +73,7 @@ export async function addPoints(data: {
 export async function getTransactions(userId?: string) {
   return await prisma.transaction.findMany({
     where: userId ? { userId } : undefined,
-    include: { tag: true, user: true },
+    include: { tag: true, user: true, createdBy: true },
     orderBy: { timestamp: 'desc' },
     take: 50,
   });
@@ -82,11 +84,29 @@ export async function getRewards(activeOnly = false) {
   return await prisma.reward.findMany({
     where: activeOnly ? { isActive: true } : undefined,
     orderBy: { pointsCost: 'asc' },
+    include: { proposedBy: true },
   });
 }
 
 export async function createReward(data: { title: string; pointsCost: number; imageUrl?: string }) {
   await prisma.reward.create({ data });
+  revalidatePath('/');
+}
+
+export async function proposeReward(data: { title: string; pointsCost: number; proposedById: string }) {
+  await prisma.reward.create({
+    data: {
+      title: data.title,
+      pointsCost: data.pointsCost,
+      isActive: false,
+      proposedById: data.proposedById,
+    },
+  });
+  revalidatePath('/');
+}
+
+export async function deleteReward(id: string) {
+  await prisma.reward.delete({ where: { id } });
   revalidatePath('/');
 }
 
@@ -123,6 +143,7 @@ export async function requestRedemption(childId: string, rewardId: string) {
         userId: childId,
         amount: -reward.pointsCost,
         reason: `Requested reward: ${reward.title}`,
+        createdById: childId,
       },
     }),
     prisma.redemption.create({
@@ -137,7 +158,7 @@ export async function requestRedemption(childId: string, rewardId: string) {
   revalidatePath('/');
 }
 
-export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'REJECTED') {
+export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'REJECTED', parentId?: string) {
   const redemption = await prisma.redemption.findUnique({
     where: { id },
     include: { reward: true, child: true },
@@ -163,6 +184,7 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
           userId: redemption.childId,
           amount: redemption.reward.pointsCost,
           reason: `Refund for rejected reward: ${redemption.reward.title}`,
+          createdById: parentId,
         },
       }),
     ]);

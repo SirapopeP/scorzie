@@ -40,6 +40,9 @@ export default function LoginView({ users }: { users: User[] }) {
     try {
       await loginUser(selectedUserId, pin);
     } catch (err: any) {
+      if (err.message === 'NEXT_REDIRECT' || err.digest?.startsWith('NEXT_REDIRECT')) {
+        throw err;
+      }
       setError(err.message);
       setLoading(false);
     }

@@ -1,0 +1,17 @@
+version: '3.8'
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: kid-rewards-app
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      # Use /app/data volume for the SQLite database so it persists
+      - DATABASE_URL=file:/app/data/prod.db
+    volumes:
+      # Map a local folder named "data" to /app/data inside the container
+      - ./data:/app/data
