@@ -1,0 +1,136 @@
+'use client';
+
+import { useState } from 'react';
+import { addPoints, updateRedemptionStatus } from '@/lib/actions';
+
+type User = { id: string; name: string; pointsBalance: number };
+type Tag = { id: string; name: string; type: string };
+type Redemption = { id: string; status: string; reward: { title: string; pointsCost: number }; child: { name: string } };
+
+export default function DashboardClient({ 
+  childrenUsers, 
+  tags,
+  pendingRedemptions
+}: { 
+  childrenUsers: User[]; 
+  tags: Tag[];
+  pendingRedemptions: Redemption[];
+}) {
+  const [selectedChild, setSelectedChild] = useState<User | null>(null);
+  const [amount, setAmount] = useState<number>(0);
+  const [actionType, setActionType] = useState<'ADD' | 'DEDUCT'>('ADD');
+  const [selectedTagId, setSelectedTagId] = useState<string>('');
+  const [newTagName, setNewTagName] = useState('');
+  const [reason, setReason] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handlePointsSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedChild || amount <= 0) return;
+    setLoading(true);
+
+    let finalAmount = actionType === 'ADD' ? amount : -amount;
+
+    await addPoints({
+      userId: selectedChild.id,
+      amount: finalAmount,
+      reason,
+      tagId: selectedTagId || undefined,
+      newTagName: newTagName || undefined,
+    });
+
+    setSelectedChild(null);
+    setAmount(0);
+    setReason('');
+    setSelectedTagId('');
+    setNewTagName('');
+    setLoading(false);
+  };
+
+  const handleApprove = async (id: string, isApproved: boolean) => {
+    await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED');
+  };
+
+  return (
+    <div>
+      <h1 style={{ marginBottom: '2rem' }}>Parent Dashboard</h1>
+
+      {pendingRedemptions.length > 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
+          <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Redemptions</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {pendingRedemptions.map(r => (
+              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px' }}>
+                <div>
+                  <strong>{r.child.name}</strong> wants to redeem <strong>{r.reward.title}</strong> for {r.reward.pointsCost} points.
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button className="btn btn-secondary" onClick={() => handleApprove(r.id, true)}>Approve</button>
+                  <button className="btn btn-danger" onClick={() => handleApprove(r.id, false)}>Reject</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '2rem' }}>
+        {childrenUsers.map(child => (
+          <div key={child.id} className="glass-panel animate-fade-in" style={{ padding: '2rem', textAlign: 'center' }}>
+            <h2>{child.name}</h2>
+            <div style={{ fontSize: '3rem', fontWeight: 'bold', color: 'var(--primary)', margin: '1rem 0' }}>
+              {child.pointsBalance}
+              <span style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>pts</span>
+            </div>
+            <button className="btn btn-primary" onClick={() => { setSelectedChild(child); setActionType('ADD'); }}>Give Points</button>
+            <button className="btn btn-danger" style={{ marginLeft: '0.5rem' }} onClick={() => { setSelectedChild(child); setActionType('DEDUCT'); }}>Deduct Points</button>
+          </div>
+        ))}
+      </div>
+
+      {selectedChild && (
+        <div className="modal-overlay">
+          <div className="modal-content animate-fade-in">
+            <h2>{actionType === 'ADD' ? 'Give Points to' : 'Deduct Points from'} {selectedChild.name}</h2>
+            <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
+              
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Amount</label>
+                <input type="number" required min="1" className="input-field" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reason Tag (Optional)</label>
+                <select className="input-field" value={selectedTagId} onChange={e => setSelectedTagId(e.target.value)}>
+                  <option value="">-- Select an existing tag --</option>
+                  {tags.filter(t => t.type === (actionType === 'ADD' ? 'EARN' : 'SPEND')).map(tag => (
+                    <option key={tag.id} value={tag.id}>{tag.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              {!selectedTagId && (
+                <div>
+                  <label style={{ display: 'block', marginBottom: '0.5rem' }}>Or create new Tag</label>
+                  <input type="text" className="input-field" placeholder="e.g. Cleaned Room" value={newTagName} onChange={e => setNewTagName(e.target.value)} />
+                </div>
+              )}
+
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Additional Notes (Optional)</label>
+                <input type="text" className="input-field" placeholder="Extra details..." value={reason} onChange={e => setReason(e.target.value)} />
+              </div>
+
+              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
+                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedChild(null)}>Cancel</button>
+                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                  {loading ? 'Saving...' : 'Save'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

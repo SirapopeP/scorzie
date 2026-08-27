@@ -1,0 +1,38 @@
+import { getSession, logoutUser } from '@/lib/auth-actions';
+import { redirect } from 'next/navigation';
+import Link from 'next/link';
+
+export default async function ParentLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const session = await getSession();
+
+  if (!session || session.role !== 'PARENT') {
+    redirect('/');
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
+          <h2 style={{ color: 'var(--primary)', margin: 0 }}>KidRewards</h2>
+          <nav style={{ display: 'flex', gap: '1rem' }}>
+            <Link href="/parent" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Dashboard</Link>
+            <Link href="/parent/rewards" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Manage Rewards</Link>
+          </nav>
+        </div>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+          <span>Welcome, <strong>{session.name}</strong></span>
+          <form action={logoutUser}>
+            <button type="submit" className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>Logout</button>
+          </form>
+        </div>
+      </header>
+      <main className="container" style={{ flex: 1 }}>
+        {children}
+      </main>
+    </div>
+  );
+}
