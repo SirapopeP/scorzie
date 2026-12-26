@@ -1,3 +1,5 @@
+import { getLocalDateKey } from './dates';
+
 export const HISTORY_PAGE_SIZE = 10;
 
 export const HISTORY_STATUSES = ['ALL', 'APPROVED', 'PENDING', 'REJECTED'] as const;
@@ -44,6 +46,7 @@ export type DayMemberSummary = {
   oneTimeCompleted: number;
   dailyCompleted: number;
   dailyTotal: number;
+  missionsCompleted: number;
 };
 
 export type CalendarDay = {
@@ -54,6 +57,7 @@ export type CalendarDay = {
 export type DailyTrendPoint = {
   dateKey: string;
   pointsByUser: Record<string, number>;
+  completedByUser: Record<string, number>;
 };
 
 export type FamilyOverviewData = {
@@ -97,9 +101,7 @@ function isDateKey(value: string): boolean {
 }
 
 function currentMonthKey(date = new Date()): string {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  return `${year}-${month}`;
+  return getLocalDateKey(date).slice(0, 7);
 }
 
 export function parseOverviewFilters(params: OverviewSearchParams): OverviewFilters {

@@ -13,6 +13,7 @@ import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
+import BalanceHero from '@/components/BalanceHero';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
 type Tag = { id: string; name: string; type: string };
@@ -199,13 +200,7 @@ export default function DashboardClient({
 
       {tab === 'mine' && (
         <div>
-          <div className="glass-panel animate-fade-in" style={{ padding: '2rem', textAlign: 'center', marginBottom: '2rem' }}>
-            <h2>Your Balance</h2>
-            <div style={{ fontSize: '4rem', fontWeight: 'bold', color: 'var(--secondary)', margin: '1rem 0' }}>
-              {currentUser.pointsBalance}
-              <span style={{ fontSize: '1.5rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>pts</span>
-            </div>
-          </div>
+          <BalanceHero balance={currentUser.pointsBalance} />
 
           <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 

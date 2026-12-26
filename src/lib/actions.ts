@@ -571,8 +571,12 @@ function currentRoundSubmissions<T extends { round: number; status: string }>(
   return submissions.filter((submission) => submission.round === missionRound);
 }
 
+function isMissionCreator(createdById: string | null, userId: string) {
+  return Boolean(createdById) && createdById === userId;
+}
+
 function canReopenMission(
-  session: { id: string; role: string },
+  session: { id: string },
   mission: {
     frequency: string;
     isActive: boolean;
@@ -582,7 +586,7 @@ function canReopenMission(
   },
 ) {
   if (!mission.isActive || mission.frequency !== 'ONE_TIME') return false;
-  if (mission.createdById !== session.id && session.role !== 'PARENT') return false;
+  if (!isMissionCreator(mission.createdById, session.id)) return false;
   const current = currentRoundSubmissions(mission.round, mission.submissions);
   const hasPending = current.some((submission) => submission.status === 'PENDING');
   const hasApproved = current.some((submission) => submission.status === 'APPROVED');
@@ -686,7 +690,7 @@ export async function reopenMission(id: string) {
     include: { submissions: { select: { status: true, round: true } } },
   });
   if (!mission || mission.isArchived) throw new Error('Mission not found');
-  if (mission.createdById !== session.id && session.role !== 'PARENT') {
+  if (!isMissionCreator(mission.createdById, session.id)) {
     throw new Error('Forbidden');
   }
   if (!mission.isActive) throw new Error('Only active missions can be re-opened');
