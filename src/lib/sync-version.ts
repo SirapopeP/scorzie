@@ -1,0 +1,130 @@
+import { createHash } from 'crypto';
+import { prisma } from './prisma';
+
+function toMillis(value: Date | null | undefined): number {
+  return value ? value.getTime() : 0;
+}
+
+function statusCounts(
+  groups: Array<{ status: string; _count: { _all: number } }>,
+): Record<string, number> {
+  return groups.reduce<Record<string, number>>((counts, group) => {
+    counts[group.status] = group._count._all;
+    return counts;
+  }, {});
+}
+
+export async function getSyncVersion(): Promise<string> {
+  const [
+    users,
+    missions,
+    submissions,
+    submissionStatuses,
+    redemptions,
+    redemptionStatuses,
+    unusedApprovedRedemptions,
+    transactions,
+    rewards,
+    activeRewards,
+    proposedRewards,
+    tags,
+  ] = await Promise.all([
+    prisma.user.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        pointsBalance: true,
+        theme: true,
+        colorMode: true,
+      },
+    }),
+    prisma.mission.aggregate({
+      _count: { _all: true },
+      _max: { updatedAt: true, createdAt: true, reopenedAt: true },
+      _sum: { round: true, points: true },
+    }),
+    prisma.missionSubmission.aggregate({
+      _count: { _all: true },
+      _max: { submittedAt: true, reviewedAt: true },
+      _sum: { awardedPoints: true, round: true },
+    }),
+    prisma.missionSubmission.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
+    prisma.redemption.aggregate({
+      _count: { _all: true },
+      _max: { timestamp: true, usedAt: true },
+    }),
+    prisma.redemption.groupBy({
+      by: ['status'],
+      _count: { _all: true },
+    }),
+    prisma.redemption.count({
+      where: { status: 'APPROVED', usedAt: null },
+    }),
+    prisma.transaction.aggregate({
+      _count: { _all: true },
+      _max: { timestamp: true },
+      _sum: { amount: true },
+    }),
+    prisma.reward.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        title: true,
+        pointsCost: true,
+        isActive: true,
+        proposedById: true,
+      },
+    }),
+    prisma.reward.count({ where: { isActive: true } }),
+    prisma.reward.count({ where: { isActive: false, proposedById: { not: null } } }),
+    prisma.tag.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true, name: true, type: true },
+    }),
+  ]);
+
+  const payload = {
+    users,
+    missions: {
+      count: missions._count._all,
+      updatedAt: toMillis(missions._max.updatedAt),
+      createdAt: toMillis(missions._max.createdAt),
+      reopenedAt: toMillis(missions._max.reopenedAt),
+      roundSum: missions._sum.round ?? 0,
+      pointsSum: missions._sum.points ?? 0,
+    },
+    submissions: {
+      count: submissions._count._all,
+      submittedAt: toMillis(submissions._max.submittedAt),
+      reviewedAt: toMillis(submissions._max.reviewedAt),
+      awardedPoints: submissions._sum.awardedPoints ?? 0,
+      roundSum: submissions._sum.round ?? 0,
+      statuses: statusCounts(submissionStatuses),
+    },
+    redemptions: {
+      count: redemptions._count._all,
+      timestamp: toMillis(redemptions._max.timestamp),
+      usedAt: toMillis(redemptions._max.usedAt),
+      unusedApproved: unusedApprovedRedemptions,
+      statuses: statusCounts(redemptionStatuses),
+    },
+    transactions: {
+      count: transactions._count._all,
+      timestamp: toMillis(transactions._max.timestamp),
+      amountSum: transactions._sum.amount ?? 0,
+    },
+    rewards: {
+      items: rewards,
+      active: activeRewards,
+      proposed: proposedRewards,
+    },
+    tags,
+  };
+
+  return createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+}
