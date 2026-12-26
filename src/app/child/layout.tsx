@@ -2,6 +2,7 @@ import { getSession, logoutUser } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
 import ThemePicker from '@/components/ThemePicker';
+import SmartPolling from '@/components/SmartPolling';
 
 export default async function ChildLayout({
   children,
@@ -16,6 +17,7 @@ export default async function ChildLayout({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <SmartPolling />
       <header className="app-header">
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <h2 style={{ color: 'var(--secondary)', margin: 0 }}>🌟 My Rewards</h2>
