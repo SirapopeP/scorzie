@@ -6,6 +6,7 @@ import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
+import BalanceHero from '@/components/BalanceHero';
 
 type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
 type Transaction = {
@@ -112,13 +113,7 @@ export default function ChildDashboardClient({
 
   return (
     <div style={{ padding: '2rem 0' }}>
-      <div className="glass-panel animate-fade-in" style={{ padding: '2rem', textAlign: 'center', marginBottom: '2rem' }}>
-        <h2>Your Balance</h2>
-        <div style={{ fontSize: '4rem', fontWeight: 'bold', color: 'var(--secondary)', margin: '1rem 0' }}>
-          {pointsBalance}
-          <span style={{ fontSize: '1.5rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>pts</span>
-        </div>
-      </div>
+      <BalanceHero balance={pointsBalance} />
 
       {error && <div className="error-banner" style={{ marginBottom: '2rem' }}>{error}</div>}
 
