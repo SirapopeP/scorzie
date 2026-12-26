@@ -24,6 +24,7 @@ export default async function ChildLayout({
           <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
             <Link href="/child" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Dashboard</Link>
             <Link href="/child/missions" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Create Missions</Link>
+            <Link href="/overview" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Overview</Link>
           </nav>
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
