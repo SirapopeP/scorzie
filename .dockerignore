@@ -12,3 +12,4 @@ README.md
 .env.production.local
 dev.db
 dev.db-journal
+data

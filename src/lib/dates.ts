@@ -1,0 +1,12 @@
+export const ONE_TIME_DATE_KEY = 'ONCE';
+
+export function getLocalDateKey(date = new Date()): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+export function getMissionDateKey(frequency: string, date = new Date()): string {
+  return frequency === 'DAILY' ? getLocalDateKey(date) : ONE_TIME_DATE_KEY;
+}

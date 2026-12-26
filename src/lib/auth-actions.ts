@@ -1,47 +1,140 @@
 'use server';
 
-import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { prisma } from './prisma';
+import { hashPin, validatePin, verifyPin } from './pin';
+import {
+  clearSession,
+  createSession,
+  ensureLegacyPinsHashed,
+  getSession as readSession,
+} from './auth';
+import { DEFAULT_COLOR_MODE, DEFAULT_THEME, isColorMode, isThemeId } from './theme';
+
+export type LoginProfile = {
+  id: string;
+  name: string;
+  role: 'PARENT' | 'CHILD';
+  hasPin: boolean;
+  needsPinSetup: boolean;
+};
+
+export async function getSession() {
+  return readSession();
+}
+
+export async function getSetupStatus() {
+  const userCount = await prisma.user.count();
+  return { needsSetup: userCount === 0 };
+}
+
+export async function getLoginProfiles(): Promise<LoginProfile[]> {
+  await ensureLegacyPinsHashed();
+
+  const users = await prisma.user.findMany({
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true, role: true, pin: true },
+  });
+
+  return users
+    .filter((user): user is typeof user & { role: 'PARENT' | 'CHILD' } => {
+      return user.role === 'PARENT' || user.role === 'CHILD';
+    })
+    .map((user) => ({
+      id: user.id,
+      name: user.name,
+      role: user.role,
+      hasPin: Boolean(user.pin),
+      needsPinSetup: user.role === 'PARENT' && !user.pin,
+    }));
+}
+
+export async function createInitialParent(data: {
+  name: string;
+  pin: string;
+  theme?: string;
+  colorMode?: string;
+}) {
+  const userCount = await prisma.user.count();
+  if (userCount > 0) {
+    return { error: 'Setup is already complete' };
+  }
+
+  const name = data.name.trim();
+  if (!name) {
+    return { error: 'Name is required' };
+  }
+
+  const pinError = validatePin(data.pin);
+  if (pinError) {
+    return { error: pinError };
+  }
+
+  const parent = await prisma.user.create({
+    data: {
+      name,
+      role: 'PARENT',
+      pin: await hashPin(data.pin.trim()),
+      theme: isThemeId(data.theme) ? data.theme : DEFAULT_THEME,
+      colorMode: isColorMode(data.colorMode) ? data.colorMode : DEFAULT_COLOR_MODE,
+    },
+  });
+
+  await createSession(parent.id, 'PARENT');
+  redirect('/parent');
+}
 
 export async function loginUser(userId: string, pin?: string) {
+  await ensureLegacyPinsHashed();
+
   const user = await prisma.user.findUnique({ where: { id: userId } });
-  
-  if (!user) {
-    throw new Error("User not found");
+  if (!user || (user.role !== 'PARENT' && user.role !== 'CHILD')) {
+    return { error: 'User not found' };
   }
-  
+
   if (user.role === 'PARENT') {
-    if (user.pin && user.pin !== pin) {
-      throw new Error("Invalid PIN");
+    if (!user.pin) {
+      return { error: 'This parent account needs a PIN. Ask another parent to set one, or complete PIN setup.' };
+    }
+    if (!pin || !(await verifyPin(pin, user.pin))) {
+      return { error: 'Invalid PIN' };
+    }
+  } else if (user.pin) {
+    if (!pin || !(await verifyPin(pin, user.pin))) {
+      return { error: 'Invalid PIN' };
     }
   }
 
-  const cookieStore = await cookies();
-  cookieStore.set('userId', user.id, { path: '/' });
-  cookieStore.set('userRole', user.role, { path: '/' });
+  await createSession(user.id, user.role);
+  redirect(user.role === 'PARENT' ? '/parent' : '/child');
+}
 
-  if (user.role === 'PARENT') {
-    redirect('/parent');
-  } else {
-    redirect('/child');
+export async function setupLegacyParentPin(userId: string, pin: string) {
+  await ensureLegacyPinsHashed();
+
+  const user = await prisma.user.findUnique({ where: { id: userId } });
+  if (!user || user.role !== 'PARENT') {
+    return { error: 'Parent account not found' };
   }
+  if (user.pin) {
+    return { error: 'This account already has a PIN' };
+  }
+
+  const pinError = validatePin(pin);
+  if (pinError) {
+    return { error: pinError };
+  }
+
+  await prisma.user.update({
+    where: { id: user.id },
+    data: { pin: await hashPin(pin.trim()) },
+  });
+
+  await createSession(user.id, 'PARENT');
+  redirect('/parent');
 }
 
 export async function logoutUser() {
-  const cookieStore = await cookies();
-  cookieStore.delete('userId');
-  cookieStore.delete('userRole');
+  await clearSession();
   redirect('/');
-}
-
-export async function getSession() {
-  const cookieStore = await cookies();
-  const userId = cookieStore.get('userId')?.value;
-  const userRole = cookieStore.get('userRole')?.value as 'PARENT' | 'CHILD' | undefined;
-  
-  if (!userId) return null;
-  
-  const user = await prisma.user.findUnique({ where: { id: userId } });
-  return user;
 }

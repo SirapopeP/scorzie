@@ -7,21 +7,30 @@ datasource db {
 }
 
 model User {
-  id            String         @id @default(uuid())
+  id            String  @id @default(uuid())
   name          String
-  role          String         // 'PARENT' or 'CHILD'
-  pin           String?        // Optional PIN for parent access
-  pointsBalance Int            @default(0)
-  transactions          Transaction[] @relation("TransactionUser")
-  createdTransactions   Transaction[] @relation("TransactionCreatedBy")
-  redemptions           Redemption[]
-  proposedRewards       Reward[]      @relation("RewardProposedBy")
+  role          String // 'PARENT' or 'CHILD'
+  pin           String? // scrypt hash; required for PARENT, optional for CHILD
+  pointsBalance Int     @default(0)
+  theme         String  @default("sky-cloud")
+  colorMode     String  @default("SYSTEM") // LIGHT | DARK | SYSTEM
+
+  transactions         Transaction[] @relation("TransactionUser")
+  createdTransactions  Transaction[] @relation("TransactionCreatedBy")
+  redemptions          Redemption[]  @relation("RedemptionUser")
+  fulfilledRedemptions Redemption[]  @relation("RedemptionUsedBy")
+  proposedRewards      Reward[]      @relation("RewardProposedBy")
+
+  createdMissions     Mission[]           @relation("MissionCreatedBy")
+  assignedMissions    Mission[]           @relation("MissionAssignedUser")
+  missionSubmissions  MissionSubmission[] @relation("MissionSubmissionUser")
+  reviewedSubmissions MissionSubmission[] @relation("MissionSubmissionReviewedBy")
 }
 
 model Tag {
   id           String        @id @default(uuid())
   name         String
-  type         String        // 'EARN' or 'SPEND'
+  type         String // 'EARN' or 'SPEND'
   transactions Transaction[]
 }
 
@@ -31,15 +40,15 @@ model Transaction {
   userId      String
   createdBy   User?    @relation("TransactionCreatedBy", fields: [createdById], references: [id])
   createdById String?
-  amount      Int      // Positive for earn, negative for spend
-  reason    String?
-  tag       Tag?     @relation(fields: [tagId], references: [id])
-  tagId     String?
-  timestamp DateTime @default(now())
+  amount      Int // Positive for earn, negative for spend
+  reason      String?
+  tag         Tag?     @relation(fields: [tagId], references: [id])
+  tagId       String?
+  timestamp   DateTime @default(now())
 }
 
 model Reward {
-  id          String       @id @default(uuid())
+  id           String       @id @default(uuid())
   title        String
   pointsCost   Int
   imageUrl     String?
@@ -50,11 +59,54 @@ model Reward {
 }
 
 model Redemption {
-  id        String   @id @default(uuid())
-  reward    Reward   @relation(fields: [rewardId], references: [id])
+  id        String    @id @default(uuid())
+  reward    Reward    @relation(fields: [rewardId], references: [id])
   rewardId  String
-  child     User     @relation(fields: [childId], references: [id])
-  childId   String
-  status    String   @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
-  timestamp DateTime @default(now())
+  user      User      @relation("RedemptionUser", fields: [userId], references: [id])
+  userId    String
+  status    String    @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
+  timestamp DateTime  @default(now())
+  usedAt    DateTime?
+  usedBy    User?     @relation("RedemptionUsedBy", fields: [usedById], references: [id])
+  usedById  String?
+
+  @@index([status, usedAt])
+  @@index([userId])
+}
+
+model Mission {
+  id             String   @id @default(uuid())
+  title          String
+  description    String?
+  points         Int
+  frequency      String // 'ONE_TIME' | 'DAILY'
+  isActive       Boolean  @default(true)
+  isArchived     Boolean  @default(false)
+  assignedUser   User?    @relation("MissionAssignedUser", fields: [assignedUserId], references: [id])
+  assignedUserId String?
+  createdBy      User?    @relation("MissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  submissions MissionSubmission[]
+}
+
+model MissionSubmission {
+  id           String    @id @default(uuid())
+  mission      Mission   @relation(fields: [missionId], references: [id])
+  missionId    String
+  user         User      @relation("MissionSubmissionUser", fields: [userId], references: [id])
+  userId       String
+  status       String    @default("PENDING") // 'PENDING' | 'APPROVED' | 'REJECTED'
+  note         String?
+  reviewerNote String?
+  reviewedBy   User?     @relation("MissionSubmissionReviewedBy", fields: [reviewedById], references: [id])
+  reviewedById String?
+  reviewedAt   DateTime?
+  submittedAt  DateTime  @default(now())
+  dateKey      String // 'ONCE' for one-time missions, YYYY-MM-DD for daily missions
+
+  @@index([userId, missionId, dateKey])
+  @@index([status])
 }

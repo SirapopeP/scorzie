@@ -1,6 +1,7 @@
 import { getSession, logoutUser } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import ThemePicker from '@/components/ThemePicker';
 
 export default async function ParentLayout({
   children,
@@ -15,16 +16,19 @@ export default async function ParentLayout({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div style={{ display: 'flex', gap: '2rem', alignItems: 'center' }}>
+      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <h2 style={{ color: 'var(--primary)', margin: 0 }}>KidRewards</h2>
-          <nav style={{ display: 'flex', gap: '1rem' }}>
+          <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
             <Link href="/parent" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Dashboard</Link>
-            <Link href="/parent/rewards" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Manage Rewards</Link>
+            <Link href="/parent/missions" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Missions</Link>
+            <Link href="/parent/rewards" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Rewards</Link>
+            <Link href="/parent/family" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Family</Link>
           </nav>
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <span>Welcome, <strong>{session.name}</strong></span>
+          <span>Welcome, <strong>{session.name}</strong> · {session.pointsBalance} pts</span>
+          <ThemePicker />
           <form action={logoutUser}>
             <button type="submit" className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>Logout</button>
           </form>

@@ -1,0 +1,3 @@
+-- AlterTable
+ALTER TABLE "User" ADD COLUMN "theme" TEXT NOT NULL DEFAULT 'sky-cloud';
+ALTER TABLE "User" ADD COLUMN "colorMode" TEXT NOT NULL DEFAULT 'SYSTEM';

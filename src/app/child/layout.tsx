@@ -1,5 +1,7 @@
 import { getSession, logoutUser } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
+import Link from 'next/link';
+import ThemePicker from '@/components/ThemePicker';
 
 export default async function ChildLayout({
   children,
@@ -14,10 +16,17 @@ export default async function ChildLayout({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <h2 style={{ color: 'var(--secondary)', margin: 0 }}>🌟 My Rewards</h2>
+      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <h2 style={{ color: 'var(--secondary)', margin: 0 }}>🌟 My Rewards</h2>
+          <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <Link href="/child" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Dashboard</Link>
+            <Link href="/child/missions" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Create Missions</Link>
+          </nav>
+        </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <span>Hi, <strong>{session.name}</strong></span>
+          <ThemePicker />
           <form action={logoutUser}>
             <button type="submit" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Logout</button>
           </form>
