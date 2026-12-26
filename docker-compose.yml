@@ -1,5 +1,3 @@
-version: '3.8'
-
 services:
   app:
     build:
@@ -10,8 +8,9 @@ services:
     ports:
       - "3000:3000"
     environment:
-      # Use /app/data volume for the SQLite database so it persists
-      - DATABASE_URL=file:/app/data/prod.db
+      DATABASE_URL: file:/app/data/prod.db
+      SESSION_SECRET: ${SESSION_SECRET:-change-me-in-production-please}
+      NODE_ENV: production
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
     volumes:
-      # Map a local folder named "data" to /app/data inside the container
       - ./data:/app/data

@@ -1,0 +1,125 @@
+import { cookies, headers } from 'next/headers';
+import { prisma } from './prisma';
+import { hashPin, isHashedPin } from './pin';
+import {
+  SESSION_COOKIE,
+  createSessionToken,
+  getSessionCookieOptions,
+  verifySessionToken,
+  type SessionRole,
+} from './session';
+
+export type SessionUser = {
+  id: string;
+  name: string;
+  role: SessionRole;
+  pointsBalance: number;
+  hasPin: boolean;
+};
+
+async function shouldUseSecureCookies(): Promise<boolean> {
+  if (process.env.COOKIE_SECURE === 'true') return true;
+  if (process.env.COOKIE_SECURE === 'false') return false;
+
+  const headerStore = await headers();
+  const forwardedProto = headerStore.get('x-forwarded-proto');
+  if (forwardedProto) {
+    return forwardedProto.split(',')[0]?.trim() === 'https';
+  }
+
+  return process.env.NODE_ENV === 'production';
+}
+
+export async function ensureLegacyPinsHashed(): Promise<void> {
+  const users = await prisma.user.findMany({
+    where: { pin: { not: null } },
+    select: { id: true, pin: true },
+  });
+
+  for (const user of users) {
+    if (user.pin && !isHashedPin(user.pin)) {
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { pin: await hashPin(user.pin) },
+      });
+    }
+  }
+}
+
+export async function createSession(userId: string, role: SessionRole): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.set(
+    SESSION_COOKIE,
+    createSessionToken(userId, role),
+    getSessionCookieOptions(await shouldUseSecureCookies()),
+  );
+  cookieStore.delete('userId');
+  cookieStore.delete('userRole');
+}
+
+export async function clearSession(): Promise<void> {
+  const cookieStore = await cookies();
+  cookieStore.delete(SESSION_COOKIE);
+  cookieStore.delete('userId');
+  cookieStore.delete('userRole');
+}
+
+export async function getSession(): Promise<SessionUser | null> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!token) {
+    return null;
+  }
+
+  const payload = verifySessionToken(token);
+  if (!payload) {
+    return null;
+  }
+
+  const user = await prisma.user.findUnique({
+    where: { id: payload.uid },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      pin: true,
+      pointsBalance: true,
+    },
+  });
+
+  if (!user || (user.role !== 'PARENT' && user.role !== 'CHILD')) {
+    return null;
+  }
+
+  return {
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    pointsBalance: user.pointsBalance,
+    hasPin: Boolean(user.pin),
+  };
+}
+
+export async function requireSession(): Promise<SessionUser> {
+  const session = await getSession();
+  if (!session) {
+    throw new Error('Unauthorized');
+  }
+  return session;
+}
+
+export async function requireParent(): Promise<SessionUser> {
+  const session = await requireSession();
+  if (session.role !== 'PARENT') {
+    throw new Error('Forbidden');
+  }
+  return session;
+}
+
+export async function requireChild(): Promise<SessionUser> {
+  const session = await requireSession();
+  if (session.role !== 'CHILD') {
+    throw new Error('Forbidden');
+  }
+  return session;
+}

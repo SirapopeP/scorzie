@@ -1,32 +1,44 @@
 'use client';
 
 import { useState } from 'react';
-import { addPoints, updateRedemptionStatus } from '@/lib/actions';
+import { addPoints, reviewMissionSubmission, updateRedemptionStatus } from '@/lib/actions';
 
 type User = { id: string; name: string; pointsBalance: number };
 type Tag = { id: string; name: string; type: string };
 type Redemption = { id: string; status: string; reward: { title: string; pointsCost: number }; child: { name: string } };
-type Transaction = { 
-  id: string; 
-  amount: number; 
-  reason: string | null; 
-  tag: { name: string } | null; 
+type PendingMission = {
+  id: string;
+  childNote: string | null;
+  submittedAt: Date;
+  child: { name: string };
+  mission: { title: string; points: number; frequency: string };
+};
+type Transaction = {
+  id: string;
+  amount: number;
+  reason: string | null;
+  tag: { name: string } | null;
   timestamp: Date;
   createdBy?: { name: string } | null;
   userId: string;
 };
 
-export default function DashboardClient({ 
-  childrenUsers, 
+function getErrorMessage(error: unknown) {
+  if (error instanceof Error) return error.message;
+  return 'Something went wrong';
+}
+
+export default function DashboardClient({
+  childrenUsers,
   tags,
   pendingRedemptions,
-  parentId,
-  transactions
-}: { 
-  childrenUsers: User[]; 
+  pendingMissions,
+  transactions,
+}: {
+  childrenUsers: User[];
   tags: Tag[];
   pendingRedemptions: Redemption[];
-  parentId: string;
+  pendingMissions: PendingMission[];
   transactions: Transaction[];
 }) {
   const [selectedChild, setSelectedChild] = useState<User | null>(null);
@@ -36,51 +48,78 @@ export default function DashboardClient({
   const [newTagName, setNewTagName] = useState('');
   const [reason, setReason] = useState('');
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const handlePointsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedChild || amount <= 0) return;
     setLoading(true);
+    setError('');
 
-    let finalAmount = actionType === 'ADD' ? amount : -amount;
+    const finalAmount = actionType === 'ADD' ? amount : -amount;
 
-    await addPoints({
-      userId: selectedChild.id,
-      amount: finalAmount,
-      reason,
-      tagId: selectedTagId || undefined,
-      newTagName: newTagName || undefined,
-      createdById: parentId,
-    });
-
-    setSelectedChild(null);
-    setAmount(0);
-    setReason('');
-    setSelectedTagId('');
-    setNewTagName('');
+    try {
+      await addPoints({
+        userId: selectedChild.id,
+        amount: finalAmount,
+        reason,
+        tagId: selectedTagId || undefined,
+        newTagName: newTagName || undefined,
+      });
+      setSelectedChild(null);
+      setAmount(0);
+      setReason('');
+      setSelectedTagId('');
+      setNewTagName('');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
     setLoading(false);
   };
 
   const handleApprove = async (id: string, isApproved: boolean) => {
-    await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED', parentId);
+    setError('');
+    try {
+      await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  const handleMissionReview = async (id: string, isApproved: boolean) => {
+    setError('');
+    try {
+      await reviewMissionSubmission(id, isApproved ? 'APPROVED' : 'REJECTED');
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
   };
 
   return (
     <div>
       <h1 style={{ marginBottom: '2rem' }}>Parent Dashboard</h1>
+      {error && (
+        <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>
+          {error}
+        </div>
+      )}
 
-      {pendingRedemptions.length > 0 && (
+      {pendingMissions.length > 0 && (
         <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
-          <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Redemptions</h2>
+          <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Mission Approvals</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {pendingRedemptions.map(r => (
-              <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px' }}>
+            {pendingMissions.map((submission) => (
+              <div key={submission.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                 <div>
-                  <strong>{r.child.name}</strong> wants to redeem <strong>{r.reward.title}</strong> for {r.reward.pointsCost} points.
+                  <strong>{submission.child.name}</strong> submitted <strong>{submission.mission.title}</strong> for {submission.mission.points} points.
+                  <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                    {submission.mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
+                    {submission.childNote ? ` · Note: ${submission.childNote}` : ''}
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="btn btn-secondary" onClick={() => handleApprove(r.id, true)}>Approve</button>
-                  <button className="btn btn-danger" onClick={() => handleApprove(r.id, false)}>Reject</button>
+                  <button className="btn btn-secondary" onClick={() => handleMissionReview(submission.id, true)}>Approve</button>
+                  <button className="btn btn-danger" onClick={() => handleMissionReview(submission.id, false)}>Reject</button>
                 </div>
               </div>
             ))}
@@ -88,8 +127,35 @@ export default function DashboardClient({
         </div>
       )}
 
+      {pendingRedemptions.length > 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
+          <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Redemptions</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {pendingRedemptions.map((redemption) => (
+              <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px' }}>
+                <div>
+                  <strong>{redemption.child.name}</strong> wants to redeem <strong>{redemption.reward.title}</strong> for {redemption.reward.pointsCost} points.
+                </div>
+                <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <button className="btn btn-secondary" onClick={() => handleApprove(redemption.id, true)}>Approve</button>
+                  <button className="btn btn-danger" onClick={() => handleApprove(redemption.id, false)}>Reject</button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {childrenUsers.length === 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
+          <p className="text-muted" style={{ marginBottom: 0 }}>
+            No children yet. Add family members from the Family page to start awarding points.
+          </p>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: '2rem' }}>
-        {childrenUsers.map(child => (
+        {childrenUsers.map((child) => (
           <div key={child.id} className="glass-panel animate-fade-in" style={{ padding: '2rem', textAlign: 'center' }}>
             <h2>{child.name}</h2>
             <div style={{ fontSize: '3rem', fontWeight: 'bold', color: 'var(--primary)', margin: '1rem 0' }}>
@@ -98,14 +164,14 @@ export default function DashboardClient({
             </div>
             <button className="btn btn-primary" onClick={() => { setSelectedChild(child); setActionType('ADD'); }}>Give Points</button>
             <button className="btn btn-danger" style={{ marginLeft: '0.5rem' }} onClick={() => { setSelectedChild(child); setActionType('DEDUCT'); }}>Deduct Points</button>
-            
+
             <div style={{ marginTop: '2rem', textAlign: 'left' }}>
               <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>Recent Activity</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {transactions.filter(tx => tx.userId === child.id).slice(0, 5).map(tx => (
+                {transactions.filter((tx) => tx.userId === child.id).slice(0, 5).map((tx) => (
                   <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--background-start)', borderRadius: '6px' }}>
                     <div>
-                      <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || 'Manual'}</span>
+                      <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || 'Manual'}</span>
                       <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
                         {new Date(tx.timestamp).toLocaleDateString('en-GB')} {tx.createdBy && `(by ${tx.createdBy.name})`}
                       </div>
@@ -115,7 +181,7 @@ export default function DashboardClient({
                     </span>
                   </div>
                 ))}
-                {transactions.filter(tx => tx.userId === child.id).length === 0 && <span className="text-muted" style={{ fontSize: '0.85rem' }}>No activity yet.</span>}
+                {transactions.filter((tx) => tx.userId === child.id).length === 0 && <span className="text-muted" style={{ fontSize: '0.85rem' }}>No activity yet.</span>}
               </div>
             </div>
           </div>
@@ -127,17 +193,16 @@ export default function DashboardClient({
           <div className="modal-content animate-fade-in">
             <h2>{actionType === 'ADD' ? 'Give Points to' : 'Deduct Points from'} {selectedChild.name}</h2>
             <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
-              
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Amount</label>
-                <input type="number" required min="1" className="input-field" value={amount || ''} onChange={e => setAmount(Number(e.target.value))} />
+                <input type="number" required min="1" className="input-field" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} />
               </div>
 
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reason Tag (Optional)</label>
-                <select className="input-field" value={selectedTagId} onChange={e => setSelectedTagId(e.target.value)}>
+                <select className="input-field" value={selectedTagId} onChange={(e) => setSelectedTagId(e.target.value)}>
                   <option value="">-- Select an existing tag --</option>
-                  {tags.filter(t => t.type === (actionType === 'ADD' ? 'EARN' : 'SPEND')).map(tag => (
+                  {tags.filter((tag) => tag.type === (actionType === 'ADD' ? 'EARN' : 'SPEND')).map((tag) => (
                     <option key={tag.id} value={tag.id}>{tag.name}</option>
                   ))}
                 </select>
@@ -146,13 +211,13 @@ export default function DashboardClient({
               {!selectedTagId && (
                 <div>
                   <label style={{ display: 'block', marginBottom: '0.5rem' }}>Or create new Tag</label>
-                  <input type="text" className="input-field" placeholder="e.g. Cleaned Room" value={newTagName} onChange={e => setNewTagName(e.target.value)} />
+                  <input type="text" className="input-field" placeholder="e.g. Cleaned Room" value={newTagName} onChange={(e) => setNewTagName(e.target.value)} />
                 </div>
               )}
 
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Additional Notes (Optional)</label>
-                <input type="text" className="input-field" placeholder="Extra details..." value={reason} onChange={e => setReason(e.target.value)} />
+                <input type="text" className="input-field" placeholder="Extra details..." value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
