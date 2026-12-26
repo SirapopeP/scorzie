@@ -15,6 +15,7 @@ function revalidateApp() {
   revalidatePath('/parent/family');
   revalidatePath('/child');
   revalidatePath('/child/missions');
+  revalidatePath('/overview');
 }
 
 function normalizeOptionalText(value?: string | null) {

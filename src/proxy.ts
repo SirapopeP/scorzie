@@ -19,9 +19,15 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  if (pathname === '/overview' || pathname.startsWith('/overview/')) {
+    if (!session) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/parent/:path*', '/child/:path*'],
+  matcher: ['/parent/:path*', '/child/:path*', '/overview', '/overview/:path*'],
 };
