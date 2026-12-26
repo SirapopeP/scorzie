@@ -26,6 +26,7 @@ export default async function ParentLayout({
             <Link href="/parent/missions" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Missions</Link>
             <Link href="/parent/rewards" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Rewards</Link>
             <Link href="/parent/family" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Family</Link>
+            <Link href="/overview" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Overview</Link>
           </nav>
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
