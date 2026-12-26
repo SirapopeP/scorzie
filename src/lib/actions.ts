@@ -508,6 +508,61 @@ async function assertAssignableUser(assignedUserId: string | null | undefined, c
   if (!member) throw new Error('Assigned family member not found');
 }
 
+type MissionDetailsInput = {
+  title: string;
+  description?: string;
+  points: number;
+  frequency: 'ONE_TIME' | 'DAILY';
+  assignedUserId?: string | null;
+};
+
+function parseMissionDetails(data: MissionDetailsInput) {
+  if (typeof data.title !== 'string') throw new Error('Title is required');
+  const title = data.title.trim();
+  if (!title) throw new Error('Title is required');
+  if (!Number.isInteger(data.points) || data.points <= 0) {
+    throw new Error('Points must be a positive integer');
+  }
+  if (data.frequency !== 'ONE_TIME' && data.frequency !== 'DAILY') {
+    throw new Error('Invalid mission frequency');
+  }
+
+  return {
+    title,
+    description: normalizeOptionalText(data.description),
+    points: data.points,
+    frequency: data.frequency,
+    assignedUserId: data.assignedUserId || null,
+  };
+}
+
+async function saveMissionDetails(
+  mission: { id: string; createdById: string | null },
+  data: MissionDetailsInput,
+  extra?: { isActive?: boolean },
+) {
+  const details = parseMissionDetails(data);
+  await assertAssignableUser(details.assignedUserId, mission.createdById);
+
+  if (extra?.isActive !== undefined && typeof extra.isActive !== 'boolean') {
+    throw new Error('Active status must be true or false');
+  }
+
+  // Update only the mission definition. Approved transactions and past
+  // submissions keep the points, titles, and date keys recorded at review time.
+  await prisma.mission.update({
+    where: { id: mission.id },
+    data: {
+      title: details.title,
+      description: details.description,
+      points: details.points,
+      frequency: details.frequency,
+      assignedUserId: details.assignedUserId,
+      ...(typeof extra?.isActive === 'boolean' ? { isActive: extra.isActive } : {}),
+    },
+  });
+}
+
 export async function getMissions() {
   const session = await requireSession();
   return prisma.mission.findMany({
@@ -528,24 +583,17 @@ export async function createMission(data: {
   assignedUserId?: string | null;
 }) {
   const session = await requireSession();
-  const title = data.title.trim();
-  if (!title) throw new Error('Title is required');
-  if (!Number.isInteger(data.points) || data.points <= 0) {
-    throw new Error('Points must be greater than 0');
-  }
-  if (data.frequency !== 'ONE_TIME' && data.frequency !== 'DAILY') {
-    throw new Error('Invalid mission frequency');
-  }
+  const details = parseMissionDetails(data);
 
-  await assertAssignableUser(data.assignedUserId, session.id);
+  await assertAssignableUser(details.assignedUserId, session.id);
 
   await prisma.mission.create({
     data: {
-      title,
-      description: normalizeOptionalText(data.description),
-      points: data.points,
-      frequency: data.frequency,
-      assignedUserId: data.assignedUserId || null,
+      title: details.title,
+      description: details.description,
+      points: details.points,
+      frequency: details.frequency,
+      assignedUserId: details.assignedUserId,
       createdById: session.id,
     },
   });
@@ -560,31 +608,37 @@ export async function updateMission(data: {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId?: string | null;
+  isActive?: boolean;
 }) {
-  const { mission } = await assertCanManageMission(data.id);
+  await requireParent();
 
-  const title = data.title.trim();
-  if (!title) throw new Error('Title is required');
-  if (!Number.isInteger(data.points) || data.points <= 0) {
-    throw new Error('Points must be greater than 0');
+  if (!data.id?.trim()) throw new Error('Mission is required');
+
+  const mission = await prisma.mission.findUnique({ where: { id: data.id } });
+  if (!mission || mission.isArchived) throw new Error('Mission not found');
+
+  await saveMissionDetails(mission, data, { isActive: data.isActive });
+  revalidateApp();
+}
+
+export async function updateOwnMission(data: {
+  id: string;
+  title: string;
+  description?: string;
+  points: number;
+  frequency: 'ONE_TIME' | 'DAILY';
+  assignedUserId?: string | null;
+}) {
+  const session = await requireSession();
+  if (!data.id?.trim()) throw new Error('Mission is required');
+
+  const mission = await prisma.mission.findUnique({ where: { id: data.id } });
+  if (!mission || mission.isArchived) throw new Error('Mission not found');
+  if (mission.createdById !== session.id) {
+    throw new Error('Forbidden');
   }
-  if (data.frequency !== 'ONE_TIME' && data.frequency !== 'DAILY') {
-    throw new Error('Invalid mission frequency');
-  }
 
-  await assertAssignableUser(data.assignedUserId, mission.createdById);
-
-  await prisma.mission.update({
-    where: { id: data.id },
-    data: {
-      title,
-      description: normalizeOptionalText(data.description),
-      points: data.points,
-      frequency: data.frequency,
-      assignedUserId: data.assignedUserId || null,
-    },
-  });
-
+  await saveMissionDetails(mission, data);
   revalidateApp();
 }
 
