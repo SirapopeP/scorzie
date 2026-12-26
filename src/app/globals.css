@@ -28,6 +28,11 @@ html[data-theme='sky-cloud'][data-mode='light'] {
   --overlay: rgba(16, 28, 38, 0.48);
   --focus-ring: rgba(43, 123, 185, 0.28);
   --shadow-glow: 0 0 20px rgba(43, 123, 185, 0.22);
+  --member-1: #1D4ED8;
+  --member-2: #C2410C;
+  --member-3: #047857;
+  --member-4: #BE185D;
+  --member-5: #6D28D9;
 }
 
 html[data-theme='sky-cloud'][data-mode='dark'],
@@ -397,6 +402,11 @@ html.dark {
   --status-rejected-bg: rgba(244, 63, 94, 0.18);
   --status-pending: #FCD34D;
   --status-pending-bg: rgba(245, 158, 11, 0.18);
+  --member-1: #93C5FD;
+  --member-2: #FDBA74;
+  --member-3: #6EE7B7;
+  --member-4: #F9A8D4;
+  --member-5: #C4B5FD;
 }
 
 body {
@@ -1143,8 +1153,101 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   text-align: center;
 }
 
+.overview-member-toggle {
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+}
+
+.overview-member-toggle.is-active {
+  border-color: var(--member-color, var(--primary));
+  box-shadow: inset 0 0 0 1px var(--member-color, var(--primary));
+}
+
+.overview-member-toggle.is-muted,
+.overview-legend-chip.is-muted {
+  opacity: 0.48;
+}
+
+.overview-member-toggle-heading,
+.overview-chart-legend,
+.overview-legend-chip,
+.overview-chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.overview-member-dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.overview-toggle-hint {
+  margin: -0.5rem 0 0;
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.overview-metric-toggle {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+}
+
+.overview-chart-legend {
+  flex-wrap: wrap;
+  margin: 0.35rem 0 0.5rem;
+}
+
+.overview-legend-chip {
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-primary);
+  border-radius: 999px;
+  padding: 0.28rem 0.7rem;
+  cursor: pointer;
+  font: inherit;
+}
+
+.overview-legend-chip.is-active {
+  border-color: var(--member-color, var(--primary));
+}
+
+.overview-chart-interactive {
+  position: relative;
+}
+
+.overview-trend:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.overview-chart-tooltip {
+  margin-top: 0.75rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--surface-solid);
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.overview-chart-tooltip-row {
+  justify-content: space-between;
+  font-size: 0.9rem;
+}
+
 .overview-calendar-cell {
-  min-height: 118px;
+  min-height: 72px;
   padding: 0.45rem;
   border-radius: 12px;
   border: 1px solid var(--border);
