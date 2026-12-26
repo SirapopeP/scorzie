@@ -12,7 +12,17 @@ type Transaction = {
   timestamp: Date;
   createdBy?: { name: string } | null;
 };
-type Redemption = { id: string; status: string; reward: { title: string } };
+type Redemption = {
+  id: string;
+  status: string;
+  timestamp: Date;
+  usedAt: Date | null;
+  reward: { title: string };
+};
+
+function formatDateTime(value: Date | string) {
+  return new Date(value).toLocaleString('en-GB');
+}
 type MissionCard = {
   id: string;
   title: string;
@@ -107,6 +117,9 @@ export default function ChildDashboardClient({
 
   const dailyMissions = missions.filter((mission) => mission.frequency === 'DAILY');
   const oneTimeMissions = missions.filter((mission) => mission.frequency === 'ONE_TIME');
+  const readyToUseRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && !redemption.usedAt);
+  const usedRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && redemption.usedAt);
+  const pendingOrRejected = redemptions.filter((redemption) => redemption.status !== 'APPROVED');
 
   const renderMissionList = (items: MissionCard[], emptyLabel: string) => (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -165,6 +178,42 @@ export default function ChildDashboardClient({
       </div>
 
       {error && <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>{error}</div>}
+
+      <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
+        <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>Ready to Use</h2>
+        <p className="text-muted">These approved rewards are still available to claim.</p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
+          {readyToUseRewards.length === 0 && <p className="text-muted">No unused rewards right now.</p>}
+          {readyToUseRewards.map((redemption) => (
+            <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
+              <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
+              <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>Ready to Use</div>
+              <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
+                Requested {formatDateTime(redemption.timestamp)}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {usedRewards.length > 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
+          <h2 style={{ marginBottom: '1rem' }}>Used Rewards</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {usedRewards.map((redemption) => (
+              <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                <strong>{redemption.reward.title}</strong>
+                <div>
+                  <div style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>Used</div>
+                  {redemption.usedAt && (
+                    <div className="text-muted" style={{ fontSize: '0.85rem' }}>{formatDateTime(redemption.usedAt)}</div>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
         <h2 style={{ marginBottom: '1.5rem' }}>Missions</h2>
@@ -238,15 +287,15 @@ export default function ChildDashboardClient({
             </div>
           )}
 
-          {redemptions.length > 0 && (
+          {pendingOrRejected.length > 0 && (
             <div style={{ marginBottom: '2rem' }}>
               <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Requests</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {redemptions.slice(0, 5).map((redemption) => (
+                {pendingOrRejected.slice(0, 5).map((redemption) => (
                   <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
                     <strong>{redemption.reward.title}</strong>
                     <div style={{
-                      color: redemption.status === 'APPROVED' ? 'var(--secondary)' : redemption.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
+                      color: redemption.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
                       fontWeight: 'bold',
                       marginTop: '0.25rem',
                     }}>

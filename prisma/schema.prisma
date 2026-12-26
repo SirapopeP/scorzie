@@ -13,10 +13,11 @@ model User {
   pin           String? // scrypt hash; required for PARENT, optional for CHILD
   pointsBalance Int     @default(0)
 
-  transactions        Transaction[] @relation("TransactionUser")
-  createdTransactions Transaction[] @relation("TransactionCreatedBy")
-  redemptions         Redemption[]
-  proposedRewards     Reward[]      @relation("RewardProposedBy")
+  transactions         Transaction[] @relation("TransactionUser")
+  createdTransactions  Transaction[] @relation("TransactionCreatedBy")
+  redemptions          Redemption[]  @relation("RedemptionChild")
+  fulfilledRedemptions Redemption[]  @relation("RedemptionUsedBy")
+  proposedRewards      Reward[]      @relation("RewardProposedBy")
 
   createdMissions     Mission[]           @relation("MissionCreatedBy")
   assignedMissions    Mission[]           @relation("MissionAssignedChild")
@@ -56,13 +57,18 @@ model Reward {
 }
 
 model Redemption {
-  id        String   @id @default(uuid())
-  reward    Reward   @relation(fields: [rewardId], references: [id])
+  id        String    @id @default(uuid())
+  reward    Reward    @relation(fields: [rewardId], references: [id])
   rewardId  String
-  child     User     @relation(fields: [childId], references: [id])
+  child     User      @relation("RedemptionChild", fields: [childId], references: [id])
   childId   String
-  status    String   @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
-  timestamp DateTime @default(now())
+  status    String    @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
+  timestamp DateTime  @default(now())
+  usedAt    DateTime?
+  usedBy    User?     @relation("RedemptionUsedBy", fields: [usedById], references: [id])
+  usedById  String?
+
+  @@index([status, usedAt])
 }
 
 model Mission {

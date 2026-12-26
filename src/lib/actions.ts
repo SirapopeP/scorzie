@@ -140,6 +140,7 @@ export async function deleteFamilyMember(userId: string) {
       assignedMissions: { take: 1 },
       missionSubmissions: { take: 1 },
       reviewedSubmissions: { take: 1 },
+      fulfilledRedemptions: { take: 1 },
     },
   });
 
@@ -153,7 +154,8 @@ export async function deleteFamilyMember(userId: string) {
     user.createdMissions.length > 0 ||
     user.assignedMissions.length > 0 ||
     user.missionSubmissions.length > 0 ||
-    user.reviewedSubmissions.length > 0;
+    user.reviewedSubmissions.length > 0 ||
+    user.fulfilledRedemptions.length > 0;
 
   if (hasHistory) {
     throw new Error('This family member has history and cannot be deleted');
@@ -393,13 +395,59 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
   revalidateApp();
 }
 
+export async function markRedemptionUsed(id: string) {
+  const parent = await requireParent();
+
+  const redemption = await prisma.redemption.findUnique({ where: { id } });
+  if (!redemption) throw new Error('Redemption not found');
+  if (redemption.status !== 'APPROVED') {
+    throw new Error('Only approved rewards can be marked as used');
+  }
+  if (redemption.usedAt) {
+    throw new Error('This reward is already marked as used');
+  }
+
+  await prisma.redemption.update({
+    where: { id },
+    data: {
+      usedAt: new Date(),
+      usedById: parent.id,
+    },
+  });
+
+  revalidateApp();
+}
+
+export async function undoRedemptionUsed(id: string) {
+  await requireParent();
+
+  const redemption = await prisma.redemption.findUnique({ where: { id } });
+  if (!redemption) throw new Error('Redemption not found');
+  if (redemption.status !== 'APPROVED') {
+    throw new Error('Only approved rewards can be marked as unused');
+  }
+  if (!redemption.usedAt) {
+    throw new Error('This reward is already ready to use');
+  }
+
+  await prisma.redemption.update({
+    where: { id },
+    data: {
+      usedAt: null,
+      usedById: null,
+    },
+  });
+
+  revalidateApp();
+}
+
 export async function getRedemptions(childId?: string) {
   const session = await requireSession();
   const scopedChildId = session.role === 'CHILD' ? session.id : childId;
 
   return prisma.redemption.findMany({
     where: scopedChildId ? { childId: scopedChildId } : undefined,
-    include: { reward: true, child: true },
+    include: { reward: true, child: true, usedBy: true },
     orderBy: { timestamp: 'desc' },
   });
 }

@@ -1,11 +1,24 @@
 'use client';
 
 import { useState } from 'react';
-import { addPoints, reviewMissionSubmission, updateRedemptionStatus } from '@/lib/actions';
+import { addPoints, markRedemptionUsed, reviewMissionSubmission, undoRedemptionUsed, updateRedemptionStatus } from '@/lib/actions';
 
 type User = { id: string; name: string; pointsBalance: number };
 type Tag = { id: string; name: string; type: string };
-type Redemption = { id: string; status: string; reward: { title: string; pointsCost: number }; child: { name: string } };
+type Redemption = {
+  id: string;
+  status: string;
+  timestamp: Date;
+  usedAt: Date | null;
+  usedBy?: { name: string } | null;
+  reward: { title: string; pointsCost: number };
+  child: { name: string };
+};
+
+function formatDateTime(value: Date | string) {
+  return new Date(value).toLocaleString('en-GB');
+}
+
 type PendingMission = {
   id: string;
   childNote: string | null;
@@ -32,12 +45,16 @@ export default function DashboardClient({
   childrenUsers,
   tags,
   pendingRedemptions,
+  readyToUseRedemptions,
+  redemptionHistory,
   pendingMissions,
   transactions,
 }: {
   childrenUsers: User[];
   tags: Tag[];
   pendingRedemptions: Redemption[];
+  readyToUseRedemptions: Redemption[];
+  redemptionHistory: Redemption[];
   pendingMissions: PendingMission[];
   transactions: Transaction[];
 }) {
@@ -95,6 +112,24 @@ export default function DashboardClient({
     }
   };
 
+  const handleMarkUsed = async (id: string) => {
+    setError('');
+    try {
+      await markRedemptionUsed(id);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
+  const handleUndoUsed = async (id: string) => {
+    setError('');
+    try {
+      await undoRedemptionUsed(id);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+  };
+
   return (
     <div>
       <h1 style={{ marginBottom: '2rem' }}>Parent Dashboard</h1>
@@ -142,6 +177,66 @@ export default function DashboardClient({
                 </div>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {readyToUseRedemptions.length > 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
+          <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>Ready to Use / Unfulfilled Rewards</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            {readyToUseRedemptions.map((redemption) => (
+              <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                <div>
+                  <strong>{redemption.child.name}</strong> can use <strong>{redemption.reward.title}</strong>
+                  <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                    Requested {formatDateTime(redemption.timestamp)}
+                  </div>
+                </div>
+                <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>Mark as Used</button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {redemptionHistory.length > 0 && (
+        <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
+          <h2 style={{ marginBottom: '1rem' }}>Redemption History</h2>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+            {redemptionHistory.map((redemption) => {
+              const isUsed = Boolean(redemption.usedAt);
+              const badgeLabel = redemption.status === 'REJECTED'
+                ? 'Rejected'
+                : isUsed
+                  ? 'Used'
+                  : 'Ready to Use';
+              const badgeColor = redemption.status === 'REJECTED'
+                ? 'var(--danger)'
+                : isUsed
+                  ? 'var(--text-secondary)'
+                  : 'var(--secondary)';
+
+              return (
+                <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                  <div>
+                    <strong>{redemption.child.name}</strong> · {redemption.reward.title}
+                    <div style={{ color: badgeColor, fontWeight: 'bold', marginTop: '0.25rem' }}>{badgeLabel}</div>
+                    <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                      Requested {formatDateTime(redemption.timestamp)}
+                      {isUsed && redemption.usedAt ? ` · Used ${formatDateTime(redemption.usedAt)}` : ''}
+                      {isUsed && redemption.usedBy ? ` by ${redemption.usedBy.name}` : ''}
+                    </div>
+                  </div>
+                  {redemption.status === 'APPROVED' && isUsed && (
+                    <button className="btn btn-outline" onClick={() => handleUndoUsed(redemption.id)}>Undo</button>
+                  )}
+                  {redemption.status === 'APPROVED' && !isUsed && (
+                    <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>Mark as Used</button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
