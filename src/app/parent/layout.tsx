@@ -26,7 +26,7 @@ export default async function ParentLayout({
           </nav>
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <span>Welcome, <strong>{session.name}</strong></span>
+          <span>Welcome, <strong>{session.name}</strong> · {session.pointsBalance} pts</span>
           <form action={logoutUser}>
             <button type="submit" className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>Logout</button>
           </form>

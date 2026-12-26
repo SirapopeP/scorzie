@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { proposeReward, requestRedemption, submitMission } from '@/lib/actions';
+import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 
 type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
 type Transaction = {
@@ -30,14 +31,22 @@ type MissionCard = {
   points: number;
   frequency: string;
   status: 'AVAILABLE' | 'PENDING' | 'COMPLETED';
+  createdBy?: { name: string } | null;
 };
 type MissionHistory = {
   id: string;
   status: string;
-  childNote: string | null;
+  note: string | null;
   reviewerNote: string | null;
   submittedAt: Date;
   mission: { title: string; frequency: string; points: number };
+};
+type PendingMission = {
+  id: string;
+  note: string | null;
+  submittedAt: Date;
+  user: { name: string };
+  mission: { title: string; points: number; frequency: string };
 };
 
 function getErrorMessage(error: unknown) {
@@ -60,6 +69,7 @@ export default function ChildDashboardClient({
   redemptions,
   missions,
   missionHistory,
+  pendingMissions,
 }: {
   pointsBalance: number;
   rewards: Reward[];
@@ -67,6 +77,7 @@ export default function ChildDashboardClient({
   redemptions: Redemption[];
   missions: MissionCard[];
   missionHistory: MissionHistory[];
+  pendingMissions: PendingMission[];
 }) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
@@ -136,6 +147,11 @@ export default function ChildDashboardClient({
               </div>
               {mission.description && <p className="text-muted" style={{ margin: '0.4rem 0 0' }}>{mission.description}</p>}
               <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.4rem' }}>{mission.points} pts</div>
+              {mission.createdBy && (
+                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                  From {mission.createdBy.name}
+                </div>
+              )}
             </div>
             <div style={{
               fontWeight: 'bold',
@@ -178,6 +194,8 @@ export default function ChildDashboardClient({
       </div>
 
       {error && <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>{error}</div>}
+
+      <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
         <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>Ready to Use</h2>

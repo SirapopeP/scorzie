@@ -13,6 +13,7 @@ function revalidateApp() {
   revalidatePath('/parent/missions');
   revalidatePath('/parent/family');
   revalidatePath('/child');
+  revalidatePath('/child/missions');
 }
 
 function normalizeOptionalText(value?: string | null) {
@@ -45,6 +46,15 @@ export async function getUsers() {
 
 export async function getFamilyMembers() {
   return getUsers();
+}
+
+export async function getAssignableFamilyMembers() {
+  const session = await requireSession();
+  return prisma.user.findMany({
+    where: { id: { not: session.id } },
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true, role: true },
+  });
 }
 
 export async function createFamilyMember(data: {
@@ -198,9 +208,9 @@ export async function addPoints(data: {
 }) {
   const parent = await requireParent();
 
-  const child = await prisma.user.findUnique({ where: { id: data.userId } });
-  if (!child || child.role !== 'CHILD') {
-    throw new Error('Child not found');
+  const member = await prisma.user.findUnique({ where: { id: data.userId } });
+  if (!member) {
+    throw new Error('Family member not found');
   }
   if (!Number.isInteger(data.amount) || data.amount === 0) {
     throw new Error('Amount must be a non-zero integer');
@@ -216,7 +226,7 @@ export async function addPoints(data: {
   await prisma.$transaction([
     prisma.transaction.create({
       data: {
-        userId: child.id,
+        userId: member.id,
         amount: data.amount,
         reason: normalizeOptionalText(data.reason),
         tagId: finalTagId,
@@ -224,7 +234,7 @@ export async function addPoints(data: {
       },
     }),
     prisma.user.update({
-      where: { id: child.id },
+      where: { id: member.id },
       data: {
         pointsBalance: {
           increment: data.amount,
@@ -238,7 +248,7 @@ export async function addPoints(data: {
 
 export async function getTransactions(userId?: string) {
   const session = await requireSession();
-  const scopedUserId = session.role === 'CHILD' ? session.id : userId;
+  const scopedUserId = session.role === 'PARENT' ? userId : session.id;
 
   return prisma.transaction.findMany({
     where: scopedUserId ? { userId: scopedUserId } : undefined,
@@ -251,7 +261,7 @@ export async function getTransactions(userId?: string) {
 // --- Rewards ---
 export async function getRewards(activeOnly = false) {
   const session = await requireSession();
-  const onlyActive = session.role === 'CHILD' ? true : activeOnly;
+  const onlyActive = session.role === 'PARENT' ? activeOnly : true;
 
   return prisma.reward.findMany({
     where: onlyActive ? { isActive: true } : undefined,
@@ -314,38 +324,41 @@ export async function toggleRewardActive(id: string, isActive: boolean) {
 
 // --- Redemptions ---
 export async function requestRedemption(rewardId: string) {
-  const childSession = await requireChild();
+  const session = await requireSession();
 
   const reward = await prisma.reward.findUnique({ where: { id: rewardId } });
   if (!reward || !reward.isActive) throw new Error('Reward not found');
 
-  const child = await prisma.user.findUnique({ where: { id: childSession.id } });
-  if (!child) throw new Error('Child not found');
+  const member = await prisma.user.findUnique({ where: { id: session.id } });
+  if (!member) throw new Error('Family member not found');
 
-  if (child.pointsBalance < reward.pointsCost) {
+  if (member.pointsBalance < reward.pointsCost) {
     throw new Error('Not enough points');
   }
 
+  const parentCount = await prisma.user.count({ where: { role: 'PARENT' } });
+  const autoApprove = member.role === 'PARENT' && parentCount <= 1;
+
   await prisma.$transaction([
     prisma.user.update({
-      where: { id: child.id },
+      where: { id: member.id },
       data: {
         pointsBalance: { decrement: reward.pointsCost },
       },
     }),
     prisma.transaction.create({
       data: {
-        userId: child.id,
+        userId: member.id,
         amount: -reward.pointsCost,
         reason: `Requested reward: ${reward.title}`,
-        createdById: child.id,
+        createdById: member.id,
       },
     }),
     prisma.redemption.create({
       data: {
-        childId: child.id,
+        userId: member.id,
         rewardId,
-        status: 'PENDING',
+        status: autoApprove ? 'APPROVED' : 'PENDING',
       },
     }),
   ]);
@@ -358,11 +371,14 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
 
   const redemption = await prisma.redemption.findUnique({
     where: { id },
-    include: { reward: true, child: true },
+    include: { reward: true, user: true },
   });
 
   if (!redemption) throw new Error('Redemption not found');
   if (redemption.status !== 'PENDING') throw new Error('Redemption is already reviewed');
+  if (redemption.userId === parent.id) {
+    throw new Error('You cannot approve or reject your own redemption');
+  }
 
   if (status === 'REJECTED') {
     await prisma.$transaction([
@@ -371,14 +387,14 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
         data: { status },
       }),
       prisma.user.update({
-        where: { id: redemption.childId },
+        where: { id: redemption.userId },
         data: {
           pointsBalance: { increment: redemption.reward.pointsCost },
         },
       }),
       prisma.transaction.create({
         data: {
-          userId: redemption.childId,
+          userId: redemption.userId,
           amount: redemption.reward.pointsCost,
           reason: `Refund for rejected reward: ${redemption.reward.title}`,
           createdById: parent.id,
@@ -441,23 +457,45 @@ export async function undoRedemptionUsed(id: string) {
   revalidateApp();
 }
 
-export async function getRedemptions(childId?: string) {
+export async function getRedemptions(userId?: string) {
   const session = await requireSession();
-  const scopedChildId = session.role === 'CHILD' ? session.id : childId;
+  const scopedUserId = session.role === 'PARENT' ? userId : session.id;
 
   return prisma.redemption.findMany({
-    where: scopedChildId ? { childId: scopedChildId } : undefined,
-    include: { reward: true, child: true, usedBy: true },
+    where: scopedUserId ? { userId: scopedUserId } : undefined,
+    include: { reward: true, user: true, usedBy: true },
     orderBy: { timestamp: 'desc' },
   });
 }
 
 // --- Missions ---
+async function assertCanManageMission(missionId: string) {
+  const session = await requireSession();
+  const mission = await prisma.mission.findUnique({ where: { id: missionId } });
+  if (!mission || mission.isArchived) throw new Error('Mission not found');
+  if (mission.createdById !== session.id && session.role !== 'PARENT') {
+    throw new Error('Forbidden');
+  }
+  return { session, mission };
+}
+
+async function assertAssignableUser(assignedUserId: string | null | undefined, creatorId: string | null) {
+  if (!assignedUserId) return;
+  if (creatorId && assignedUserId === creatorId) {
+    throw new Error('You cannot assign a mission to its creator');
+  }
+  const member = await prisma.user.findUnique({ where: { id: assignedUserId } });
+  if (!member) throw new Error('Assigned family member not found');
+}
+
 export async function getMissions() {
-  await requireParent();
+  const session = await requireSession();
   return prisma.mission.findMany({
-    where: { isArchived: false },
-    include: { assignedChild: true, createdBy: true },
+    where: {
+      isArchived: false,
+      ...(session.role === 'PARENT' ? {} : { createdById: session.id }),
+    },
+    include: { assignedUser: true, createdBy: true },
     orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
   });
 }
@@ -467,9 +505,9 @@ export async function createMission(data: {
   description?: string;
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
-  assignedChildId?: string | null;
+  assignedUserId?: string | null;
 }) {
-  const parent = await requireParent();
+  const session = await requireSession();
   const title = data.title.trim();
   if (!title) throw new Error('Title is required');
   if (!Number.isInteger(data.points) || data.points <= 0) {
@@ -479,12 +517,7 @@ export async function createMission(data: {
     throw new Error('Invalid mission frequency');
   }
 
-  if (data.assignedChildId) {
-    const child = await prisma.user.findUnique({ where: { id: data.assignedChildId } });
-    if (!child || child.role !== 'CHILD') {
-      throw new Error('Assigned child not found');
-    }
-  }
+  await assertAssignableUser(data.assignedUserId, session.id);
 
   await prisma.mission.create({
     data: {
@@ -492,8 +525,8 @@ export async function createMission(data: {
       description: normalizeOptionalText(data.description),
       points: data.points,
       frequency: data.frequency,
-      assignedChildId: data.assignedChildId || null,
-      createdById: parent.id,
+      assignedUserId: data.assignedUserId || null,
+      createdById: session.id,
     },
   });
 
@@ -506,12 +539,9 @@ export async function updateMission(data: {
   description?: string;
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
-  assignedChildId?: string | null;
+  assignedUserId?: string | null;
 }) {
-  await requireParent();
-
-  const mission = await prisma.mission.findUnique({ where: { id: data.id } });
-  if (!mission || mission.isArchived) throw new Error('Mission not found');
+  const { mission } = await assertCanManageMission(data.id);
 
   const title = data.title.trim();
   if (!title) throw new Error('Title is required');
@@ -522,12 +552,7 @@ export async function updateMission(data: {
     throw new Error('Invalid mission frequency');
   }
 
-  if (data.assignedChildId) {
-    const child = await prisma.user.findUnique({ where: { id: data.assignedChildId } });
-    if (!child || child.role !== 'CHILD') {
-      throw new Error('Assigned child not found');
-    }
-  }
+  await assertAssignableUser(data.assignedUserId, mission.createdById);
 
   await prisma.mission.update({
     where: { id: data.id },
@@ -536,7 +561,7 @@ export async function updateMission(data: {
       description: normalizeOptionalText(data.description),
       points: data.points,
       frequency: data.frequency,
-      assignedChildId: data.assignedChildId || null,
+      assignedUserId: data.assignedUserId || null,
     },
   });
 
@@ -544,7 +569,7 @@ export async function updateMission(data: {
 }
 
 export async function toggleMissionActive(id: string, isActive: boolean) {
-  await requireParent();
+  await assertCanManageMission(id);
   await prisma.mission.update({
     where: { id },
     data: { isActive },
@@ -553,7 +578,7 @@ export async function toggleMissionActive(id: string, isActive: boolean) {
 }
 
 export async function deleteMission(id: string) {
-  await requireParent();
+  await assertCanManageMission(id);
 
   const submissionCount = await prisma.missionSubmission.count({
     where: { missionId: id },
@@ -572,11 +597,17 @@ export async function deleteMission(id: string) {
 }
 
 export async function getPendingMissionSubmissions() {
-  await requireParent();
-  return prisma.missionSubmission.findMany({
+  const session = await requireSession();
+  const pending = await prisma.missionSubmission.findMany({
     where: { status: 'PENDING' },
-    include: { mission: true, child: true },
+    include: { mission: { include: { createdBy: true } }, user: true },
     orderBy: { submittedAt: 'desc' },
+  });
+
+  return pending.filter((submission) => {
+    if (submission.userId === session.id) return false;
+    if (submission.mission.createdById === session.id) return true;
+    return session.role === 'PARENT' && !submission.mission.createdById;
   });
 }
 
@@ -585,23 +616,33 @@ export async function reviewMissionSubmission(
   status: 'APPROVED' | 'REJECTED',
   reviewerNote?: string,
 ) {
-  const parent = await requireParent();
+  const session = await requireSession();
 
   await prisma.$transaction(async (tx) => {
     const submission = await tx.missionSubmission.findUnique({
       where: { id: submissionId },
-      include: { mission: true },
+      include: { mission: { include: { createdBy: true } } },
     });
 
     if (!submission) throw new Error('Submission not found');
     if (submission.status !== 'PENDING') throw new Error('Submission is already reviewed');
+    if (submission.userId === session.id) {
+      throw new Error('You cannot approve or reject your own submission');
+    }
+
+    const creatorExists = Boolean(submission.mission.createdById && submission.mission.createdBy);
+    const isCreator = submission.mission.createdById === session.id;
+    const isFallbackParent = !creatorExists && session.role === 'PARENT';
+    if (!isCreator && !isFallbackParent) {
+      throw new Error('Only the mission creator can review this submission');
+    }
 
     await tx.missionSubmission.update({
       where: { id: submissionId },
       data: {
         status,
         reviewerNote: normalizeOptionalText(reviewerNote),
-        reviewedById: parent.id,
+        reviewedById: session.id,
         reviewedAt: new Date(),
       },
     });
@@ -609,14 +650,14 @@ export async function reviewMissionSubmission(
     if (status === 'APPROVED') {
       await tx.transaction.create({
         data: {
-          userId: submission.childId,
+          userId: submission.userId,
           amount: submission.mission.points,
           reason: `Mission approved: ${submission.mission.title}`,
-          createdById: parent.id,
+          createdById: session.id,
         },
       });
       await tx.user.update({
-        where: { id: submission.childId },
+        where: { id: submission.userId },
         data: {
           pointsBalance: { increment: submission.mission.points },
         },
@@ -627,21 +668,23 @@ export async function reviewMissionSubmission(
   revalidateApp();
 }
 
-export async function getChildMissions() {
-  const child = await requireChild();
+export async function getMyMissions() {
+  const session = await requireSession();
   const todayKey = getMissionDateKey('DAILY');
 
   const missions = await prisma.mission.findMany({
     where: {
       isActive: true,
       isArchived: false,
-      OR: [{ assignedChildId: null }, { assignedChildId: child.id }],
+      createdById: { not: session.id },
+      OR: [{ assignedUserId: null }, { assignedUserId: session.id }],
     },
+    include: { createdBy: true, assignedUser: true },
     orderBy: [{ frequency: 'asc' }, { title: 'asc' }],
   });
 
   const submissions = await prisma.missionSubmission.findMany({
-    where: { childId: child.id },
+    where: { userId: session.id },
     include: { mission: true },
     orderBy: { submittedAt: 'desc' },
   });
@@ -674,14 +717,17 @@ export async function getChildMissions() {
   };
 }
 
-export async function submitMission(missionId: string, childNote?: string) {
-  const child = await requireChild();
+export async function submitMission(missionId: string, note?: string) {
+  const session = await requireSession();
 
   const mission = await prisma.mission.findUnique({ where: { id: missionId } });
   if (!mission || !mission.isActive || mission.isArchived) {
     throw new Error('Mission is not available');
   }
-  if (mission.assignedChildId && mission.assignedChildId !== child.id) {
+  if (mission.createdById === session.id) {
+    throw new Error('You cannot submit a mission you created');
+  }
+  if (mission.assignedUserId && mission.assignedUserId !== session.id) {
     throw new Error('This mission is not assigned to you');
   }
 
@@ -691,7 +737,7 @@ export async function submitMission(missionId: string, childNote?: string) {
     const blocking = await tx.missionSubmission.findFirst({
       where: {
         missionId: mission.id,
-        childId: child.id,
+        userId: session.id,
         dateKey,
         status: { in: ['PENDING', 'APPROVED'] },
       },
@@ -711,9 +757,9 @@ export async function submitMission(missionId: string, childNote?: string) {
     await tx.missionSubmission.create({
       data: {
         missionId: mission.id,
-        childId: child.id,
+        userId: session.id,
         status: 'PENDING',
-        childNote: normalizeOptionalText(childNote),
+        note: normalizeOptionalText(note),
         dateKey,
       },
     });

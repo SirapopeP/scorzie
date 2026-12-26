@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-On first launch with an empty database, create the first parent account (name + PIN). After that, parents manage family members, missions, points, and rewards from the parent dashboard.
+On first launch with an empty database, create the first parent account (name + PIN). After that, every family member can earn points, complete missions, and redeem rewards. Parents also keep admin tools for family members, PINs, the rewards catalog, and fulfillment. Mission submissions are approved by the person who created the mission, and nobody can approve their own work.
 
 ## Environment variables
 
