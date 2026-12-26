@@ -4,6 +4,7 @@ import { useState } from 'react';
 import {
   createMission,
   deleteMission,
+  reopenMission,
   toggleMissionActive,
   updateMission,
   updateOwnMission,
@@ -21,6 +22,8 @@ type Mission = {
   createdById: string | null;
   assignedUser?: { name: string } | null;
   createdBy?: { name: string } | null;
+  round?: number;
+  canReopen?: boolean;
 };
 
 type MissionForm = {
@@ -314,6 +317,11 @@ export default function MissionsManager({
                     Inactive
                   </span>
                 )}
+                {(mission.round ?? 1) > 1 && (
+                  <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
+                    Round {mission.round}
+                  </span>
+                )}
               </div>
               {mission.description && (
                 <div className="text-muted" style={{ marginTop: '0.35rem' }}>
@@ -335,6 +343,20 @@ export default function MissionsManager({
                 <button className="btn btn-outline" onClick={() => startEdit(mission)}>
                   Edit
                 </button>
+                {mission.canReopen && (
+                  <button
+                    className="btn btn-secondary"
+                    onClick={async () => {
+                      try {
+                        await reopenMission(mission.id);
+                      } catch (err) {
+                        setError(getErrorMessage(err));
+                      }
+                    }}
+                  >
+                    Re-open
+                  </button>
+                )}
                 <button
                   className={`btn ${mission.isActive ? 'btn-danger' : 'btn-secondary'}`}
                   onClick={() => toggleMissionActive(mission.id, !mission.isActive)}

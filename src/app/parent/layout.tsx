@@ -16,7 +16,7 @@ export default async function ParentLayout({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <header className="glass-panel" style={{ padding: '1rem', margin: '1rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+      <header className="app-header">
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
           <h2 style={{ color: 'var(--primary)', margin: 0 }}>KidRewards</h2>
           <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>

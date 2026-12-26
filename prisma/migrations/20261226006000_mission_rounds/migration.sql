@@ -1,0 +1,6 @@
+-- AlterTable
+ALTER TABLE "Mission" ADD COLUMN "round" INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE "Mission" ADD COLUMN "reopenedAt" DATETIME;
+
+-- AlterTable
+ALTER TABLE "MissionSubmission" ADD COLUMN "round" INTEGER NOT NULL DEFAULT 1;

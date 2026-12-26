@@ -5,6 +5,7 @@ import { proposeReward, requestRedemption, submitMission } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
+import StatusBadge from '@/components/StatusBadge';
 
 type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
 type Transaction = {
@@ -219,12 +220,8 @@ export default function ChildDashboardClient({
                 {pendingOrRejected.slice(0, 5).map((redemption) => (
                   <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
                     <strong>{redemption.reward.title}</strong>
-                    <div style={{
-                      color: redemption.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
-                      fontWeight: 'bold',
-                      marginTop: '0.25rem',
-                    }}>
-                      {redemption.status}
+                    <div style={{ marginTop: '0.35rem' }}>
+                      <StatusBadge status={redemption.status} />
                     </div>
                   </div>
                 ))}
@@ -249,7 +246,7 @@ export default function ChildDashboardClient({
                       )}
                     </div>
                   </div>
-                  <div style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold' }}>
+                  <div className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? undefined : { color: 'var(--danger)', fontWeight: 'bold' }}>
                     {tx.amount > 0 ? '+' : ''}{tx.amount}
                   </div>
                 </div>

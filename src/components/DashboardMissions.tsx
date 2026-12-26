@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import StatusBadge from './StatusBadge';
 
 export type DashboardMissionCard = {
   id: string;
@@ -58,7 +59,7 @@ export default function DashboardMissions({
       {items.length === 0 && <p className="text-muted">{emptyLabel}</p>}
       {items.map((mission) => (
         <div key={mission.id} className="glass-panel" style={{ padding: compact ? '0.9rem 1.1rem' : '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap' }}>
             <div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0, fontSize: compact ? '1rem' : undefined }}>{mission.title}</h3>
@@ -78,19 +79,7 @@ export default function DashboardMissions({
                 </div>
               )}
             </div>
-            <div
-              style={{
-                fontWeight: 'bold',
-                color:
-                  mission.status === 'COMPLETED'
-                    ? 'var(--secondary)'
-                    : mission.status === 'PENDING'
-                      ? 'var(--warning)'
-                      : 'var(--primary)',
-              }}
-            >
-              {missionStatusLabel(mission)}
-            </div>
+            <StatusBadge status={mission.status} label={missionStatusLabel(mission)} />
           </div>
           {mission.status === 'AVAILABLE' && (
             <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>

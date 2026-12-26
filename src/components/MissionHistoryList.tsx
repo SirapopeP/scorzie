@@ -1,5 +1,7 @@
 'use client';
 
+import StatusBadge from './StatusBadge';
+
 export type MissionHistoryItem = {
   id: string;
   status: string;
@@ -8,6 +10,7 @@ export type MissionHistoryItem = {
   submittedAt: Date | string;
   reviewedAt: Date | string | null;
   awardedPoints: number | null;
+  round?: number;
   mission: { title: string; frequency: string; points: number };
 };
 
@@ -43,34 +46,27 @@ export default function MissionHistoryList({
           return (
             <div key={submission.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
               <strong>{submission.mission.title}</strong>
+              {submission.mission.frequency === 'ONE_TIME' && (
+                <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.15rem' }}>
+                  Round {submission.round ?? 1}
+                </div>
+              )}
               <div
                 style={{
                   display: 'flex',
                   justifyContent: 'space-between',
                   gap: '0.75rem',
-                  alignItems: 'baseline',
-                  marginTop: '0.25rem',
+                  alignItems: 'center',
+                  marginTop: '0.4rem',
                   flexWrap: 'wrap',
                 }}
               >
-                <div
-                  style={{
-                    color:
-                      submission.status === 'APPROVED'
-                        ? 'var(--secondary)'
-                        : submission.status === 'REJECTED'
-                          ? 'var(--danger)'
-                          : 'var(--warning)',
-                    fontWeight: 'bold',
-                  }}
-                >
-                  {historyStatusLabel(submission.status)}
-                </div>
+                <StatusBadge status={submission.status} label={historyStatusLabel(submission.status)} />
                 {submission.status === 'APPROVED' && awardedPoints != null && (
-                  <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>+{awardedPoints} pts</div>
+                  <div className="status-points-approved">+{awardedPoints} pts</div>
                 )}
               </div>
-              <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.25rem' }}>
+              <div className="text-muted" style={{ fontSize: '0.8rem', marginTop: '0.35rem' }}>
                 {formatDateTime(historyStatusDate(submission))}
               </div>
               {submission.reviewerNote && <div className="text-muted">{submission.reviewerNote}</div>}

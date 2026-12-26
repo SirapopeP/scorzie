@@ -563,16 +563,50 @@ async function saveMissionDetails(
   });
 }
 
+function currentRoundSubmissions<T extends { round: number; status: string }>(
+  missionRound: number,
+  submissions: T[],
+) {
+  return submissions.filter((submission) => submission.round === missionRound);
+}
+
+function canReopenMission(
+  session: { id: string; role: string },
+  mission: {
+    frequency: string;
+    isActive: boolean;
+    createdById: string | null;
+    round: number;
+    submissions: { round: number; status: string }[];
+  },
+) {
+  if (!mission.isActive || mission.frequency !== 'ONE_TIME') return false;
+  if (mission.createdById !== session.id && session.role !== 'PARENT') return false;
+  const current = currentRoundSubmissions(mission.round, mission.submissions);
+  const hasPending = current.some((submission) => submission.status === 'PENDING');
+  const hasApproved = current.some((submission) => submission.status === 'APPROVED');
+  return hasApproved && !hasPending;
+}
+
 export async function getMissions() {
   const session = await requireSession();
-  return prisma.mission.findMany({
+  const missions = await prisma.mission.findMany({
     where: {
       isArchived: false,
       ...(session.role === 'PARENT' ? {} : { createdById: session.id }),
     },
-    include: { assignedUser: true, createdBy: true },
+    include: {
+      assignedUser: true,
+      createdBy: true,
+      submissions: { select: { status: true, round: true } },
+    },
     orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
   });
+
+  return missions.map(({ submissions, ...mission }) => ({
+    ...mission,
+    canReopen: canReopenMission(session, { ...mission, submissions }),
+  }));
 }
 
 export async function createMission(data: {
@@ -639,6 +673,42 @@ export async function updateOwnMission(data: {
   }
 
   await saveMissionDetails(mission, data);
+  revalidateApp();
+}
+
+export async function reopenMission(id: string) {
+  const session = await requireSession();
+  if (!id?.trim()) throw new Error('Mission is required');
+
+  const mission = await prisma.mission.findUnique({
+    where: { id },
+    include: { submissions: { select: { status: true, round: true } } },
+  });
+  if (!mission || mission.isArchived) throw new Error('Mission not found');
+  if (mission.createdById !== session.id && session.role !== 'PARENT') {
+    throw new Error('Forbidden');
+  }
+  if (!mission.isActive) throw new Error('Only active missions can be re-opened');
+  if (mission.frequency !== 'ONE_TIME') {
+    throw new Error('Only one-time missions can be re-opened');
+  }
+
+  const current = currentRoundSubmissions(mission.round, mission.submissions);
+  if (current.some((submission) => submission.status === 'PENDING')) {
+    throw new Error('This mission is waiting for approval');
+  }
+  if (!current.some((submission) => submission.status === 'APPROVED')) {
+    throw new Error('Only completed one-time missions can be re-opened');
+  }
+
+  await prisma.mission.update({
+    where: { id: mission.id },
+    data: {
+      round: mission.round + 1,
+      reopenedAt: new Date(),
+    },
+  });
+
   revalidateApp();
 }
 
@@ -767,9 +837,12 @@ export async function getMyMissions() {
   });
 
   const missionCards = missions.map((mission) => {
-    const dateKey = getMissionDateKey(mission.frequency);
+    const dateKey = getMissionDateKey(mission.frequency, new Date(), mission.round);
     const relevant = submissions.filter(
-      (submission) => submission.missionId === mission.id && submission.dateKey === dateKey,
+      (submission) =>
+        submission.missionId === mission.id &&
+        submission.round === mission.round &&
+        submission.dateKey === dateKey,
     );
     const pending = relevant.find((submission) => submission.status === 'PENDING');
     const approved = relevant.find((submission) => submission.status === 'APPROVED');
@@ -863,13 +936,14 @@ export async function submitMission(missionId: string, note?: string) {
     throw new Error('This mission is not assigned to you');
   }
 
-  const dateKey = getMissionDateKey(mission.frequency);
+  const dateKey = getMissionDateKey(mission.frequency, new Date(), mission.round);
 
   await prisma.$transaction(async (tx) => {
     const blocking = await tx.missionSubmission.findFirst({
       where: {
         missionId: mission.id,
         userId: session.id,
+        round: mission.round,
         dateKey,
         status: { in: ['PENDING', 'APPROVED'] },
       },
@@ -893,6 +967,7 @@ export async function submitMission(missionId: string, note?: string) {
         status: 'PENDING',
         note: normalizeOptionalText(note),
         dateKey,
+        round: mission.round,
       },
     });
   });

@@ -12,6 +12,7 @@ import {
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
+import StatusBadge from '@/components/StatusBadge';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
 type Tag = { id: string; name: string; type: string };
@@ -293,12 +294,8 @@ export default function DashboardClient({
                   {pendingOrRejectedMine.slice(0, 5).map((redemption) => (
                     <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem', marginBottom: '0.5rem' }}>
                       <strong>{redemption.reward.title}</strong>
-                      <div style={{
-                        color: redemption.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
-                        fontWeight: 'bold',
-                        marginTop: '0.25rem',
-                      }}>
-                        {redemption.status}
+                      <div style={{ marginTop: '0.35rem' }}>
+                        <StatusBadge status={redemption.status} />
                       </div>
                     </div>
                   ))}
@@ -315,7 +312,7 @@ export default function DashboardClient({
                         <div className="text-muted" style={{ fontSize: '0.8rem' }}>(By {tx.createdBy.name})</div>
                       )}
                     </div>
-                    <div style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold' }}>
+                    <div className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? undefined : { color: 'var(--danger)', fontWeight: 'bold' }}>
                       {tx.amount > 0 ? '+' : ''}{tx.amount}
                     </div>
                   </div>
@@ -374,22 +371,20 @@ export default function DashboardClient({
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {redemptionHistory.map((redemption) => {
                   const isUsed = Boolean(redemption.usedAt);
-                  const badgeLabel = redemption.status === 'REJECTED'
-                    ? 'Rejected'
-                    : isUsed
-                      ? 'Used'
-                      : 'Ready to Use';
-                  const badgeColor = redemption.status === 'REJECTED'
-                    ? 'var(--danger)'
-                    : isUsed
-                      ? 'var(--text-secondary)'
-                      : 'var(--secondary)';
 
                   return (
                     <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                       <div>
                         <strong>{redemption.user.name}</strong> · {redemption.reward.title}
-                        <div style={{ color: badgeColor, fontWeight: 'bold', marginTop: '0.25rem' }}>{badgeLabel}</div>
+                        <div style={{ marginTop: '0.35rem' }}>
+                          {redemption.status === 'REJECTED' ? (
+                            <StatusBadge status="REJECTED" label="Rejected" />
+                          ) : isUsed ? (
+                            <span className="text-muted" style={{ fontWeight: 700 }}>Used</span>
+                          ) : (
+                            <StatusBadge status="APPROVED" label="Ready to Use" />
+                          )}
+                        </div>
                         <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
                           Requested {formatDateTime(redemption.timestamp)}
                           {isUsed && redemption.usedAt ? ` · Used ${formatDateTime(redemption.usedAt)}` : ''}
@@ -432,7 +427,7 @@ export default function DashboardClient({
                             {new Date(tx.timestamp).toLocaleDateString('en-GB')} {tx.createdBy && `(by ${tx.createdBy.name})`}
                           </div>
                         </div>
-                        <span style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold', fontSize: '1rem' }}>
+                        <span className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? { fontSize: '1rem' } : { color: 'var(--danger)', fontWeight: 'bold', fontSize: '1rem' }}>
                           {tx.amount > 0 ? '+' : ''}{tx.amount}
                         </span>
                       </div>
