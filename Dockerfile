@@ -1,4 +1,4 @@
-FROM node:20-bookworm-slim AS base
+FROM node:22-bookworm-slim AS base
 RUN apt-get update -y && apt-get install -y openssl python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
 
