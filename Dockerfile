@@ -40,8 +40,6 @@ COPY --from=builder --chown=nextjs:nodejs /app/node_modules ./node_modules
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x ./docker-entrypoint.sh
 
-VOLUME /app/data
-
 EXPOSE 3000
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
