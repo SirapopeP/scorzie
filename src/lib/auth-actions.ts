@@ -9,6 +9,7 @@ import {
   ensureLegacyPinsHashed,
   getSession as readSession,
 } from './auth';
+import { DEFAULT_COLOR_MODE, DEFAULT_THEME, isColorMode, isThemeId } from './theme';
 
 export type LoginProfile = {
   id: string;
@@ -48,7 +49,12 @@ export async function getLoginProfiles(): Promise<LoginProfile[]> {
     }));
 }
 
-export async function createInitialParent(data: { name: string; pin: string }) {
+export async function createInitialParent(data: {
+  name: string;
+  pin: string;
+  theme?: string;
+  colorMode?: string;
+}) {
   const userCount = await prisma.user.count();
   if (userCount > 0) {
     return { error: 'Setup is already complete' };
@@ -69,6 +75,8 @@ export async function createInitialParent(data: { name: string; pin: string }) {
       name,
       role: 'PARENT',
       pin: await hashPin(data.pin.trim()),
+      theme: isThemeId(data.theme) ? data.theme : DEFAULT_THEME,
+      colorMode: isColorMode(data.colorMode) ? data.colorMode : DEFAULT_COLOR_MODE,
     },
   });
 

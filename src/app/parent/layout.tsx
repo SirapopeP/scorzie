@@ -1,6 +1,7 @@
 import { getSession, logoutUser } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
 import Link from 'next/link';
+import ThemePicker from '@/components/ThemePicker';
 
 export default async function ParentLayout({
   children,
@@ -27,6 +28,7 @@ export default async function ParentLayout({
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           <span>Welcome, <strong>{session.name}</strong> · {session.pointsBalance} pts</span>
+          <ThemePicker />
           <form action={logoutUser}>
             <button type="submit" className="btn btn-secondary" style={{ padding: '0.5rem 1rem' }}>Logout</button>
           </form>

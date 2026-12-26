@@ -193,7 +193,7 @@ export default function ChildDashboardClient({
         </div>
       </div>
 
-      {error && <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>{error}</div>}
+      {error && <div className="error-banner" style={{ marginBottom: '2rem' }}>{error}</div>}
 
       <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
@@ -219,7 +219,7 @@ export default function ChildDashboardClient({
           <h2 style={{ marginBottom: '1rem' }}>Used Rewards</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
             {usedRewards.map((redemption) => (
-              <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+              <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                 <strong>{redemption.reward.title}</strong>
                 <div>
                   <div style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>Used</div>

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createInitialParent, loginUser, setupLegacyParentPin, type LoginProfile } from '@/lib/auth-actions';
+import { COLOR_MODE_STORAGE_KEY, THEME_STORAGE_KEY } from '@/lib/theme';
 
 function getErrorMessage(error: unknown) {
   if (error instanceof Error) return error.message;
@@ -40,7 +41,12 @@ export default function LoginView({
     }
     setLoading(true);
     try {
-      const result = await createInitialParent({ name: setupName, pin });
+      const result = await createInitialParent({
+        name: setupName,
+        pin,
+        theme: window.localStorage.getItem(THEME_STORAGE_KEY) ?? undefined,
+        colorMode: window.localStorage.getItem(COLOR_MODE_STORAGE_KEY) ?? undefined,
+      });
       if (result?.error) {
         setError(result.error);
         setLoading(false);
@@ -106,7 +112,7 @@ export default function LoginView({
         </p>
         <form onSubmit={handleSetup} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {error && (
-            <div style={{ color: 'var(--danger)', textAlign: 'center', padding: '0.5rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>
+            <div className="error-banner" style={{ textAlign: 'center', padding: '0.5rem' }}>
               {error}
             </div>
           )}
@@ -157,7 +163,7 @@ export default function LoginView({
       <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: 'var(--primary)' }}>KidRewards</h1>
 
       {error && !selectedUserId && (
-        <div style={{ color: 'var(--danger)', textAlign: 'center', padding: '0.5rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '1rem' }}>
+        <div className="error-banner" style={{ textAlign: 'center', padding: '0.5rem', marginBottom: '1rem' }}>
           {error}
         </div>
       )}
@@ -194,7 +200,7 @@ export default function LoginView({
           <h3 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Welcome, {selectedUser?.name}</h3>
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {error && (
-              <div style={{ color: 'var(--danger)', textAlign: 'center', padding: '0.5rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px' }}>
+              <div className="error-banner" style={{ textAlign: 'center', padding: '0.5rem' }}>
                 {error}
               </div>
             )}

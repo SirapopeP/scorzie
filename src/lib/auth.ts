@@ -15,6 +15,8 @@ export type SessionUser = {
   role: SessionRole;
   pointsBalance: number;
   hasPin: boolean;
+  theme: string;
+  colorMode: string;
 };
 
 async function shouldUseSecureCookies(): Promise<boolean> {
@@ -84,6 +86,8 @@ export async function getSession(): Promise<SessionUser | null> {
       role: true,
       pin: true,
       pointsBalance: true,
+      theme: true,
+      colorMode: true,
     },
   });
 
@@ -97,6 +101,8 @@ export async function getSession(): Promise<SessionUser | null> {
     role: user.role,
     pointsBalance: user.pointsBalance,
     hasPin: Boolean(user.pin),
+    theme: user.theme,
+    colorMode: user.colorMode,
   };
 }
 

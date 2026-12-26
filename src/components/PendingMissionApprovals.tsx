@@ -38,7 +38,7 @@ export default function PendingMissionApprovals({
       <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Mission Approvals</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {pendingMissions.map((submission) => (
-          <div key={submission.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+          <div key={submission.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
             <div>
               <strong>{submission.user.name}</strong> submitted <strong>{submission.mission.title}</strong> for {submission.mission.points} points.
               <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>

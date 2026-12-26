@@ -5,6 +5,7 @@ import { prisma } from './prisma';
 import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
 import { getMissionDateKey } from './dates';
+import { isColorMode, isThemeId } from './theme';
 
 function revalidateApp() {
   revalidatePath('/');
@@ -19,6 +20,25 @@ function revalidateApp() {
 function normalizeOptionalText(value?: string | null) {
   const trimmed = value?.trim();
   return trimmed ? trimmed : null;
+}
+
+export async function updateThemePreference(data: { theme: string; colorMode: string }) {
+  const session = await requireSession();
+  if (!isThemeId(data.theme) || !isColorMode(data.colorMode)) {
+    throw new Error('Invalid theme preference');
+  }
+
+  await prisma.user.update({
+    where: { id: session.id },
+    data: {
+      theme: data.theme,
+      colorMode: data.colorMode,
+    },
+  });
+
+  revalidatePath('/');
+  revalidatePath('/parent');
+  revalidatePath('/child');
 }
 
 // --- Users ---

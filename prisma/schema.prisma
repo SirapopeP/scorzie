@@ -12,6 +12,8 @@ model User {
   role          String // 'PARENT' or 'CHILD'
   pin           String? // scrypt hash; required for PARENT, optional for CHILD
   pointsBalance Int     @default(0)
+  theme         String  @default("sky-cloud")
+  colorMode     String  @default("SYSTEM") // LIGHT | DARK | SYSTEM
 
   transactions         Transaction[] @relation("TransactionUser")
   createdTransactions  Transaction[] @relation("TransactionCreatedBy")

@@ -65,7 +65,7 @@ export default function RewardsClient({ rewards }: { rewards: Reward[] }) {
     <div>
       <h1 style={{ marginBottom: '2rem' }}>Manage Rewards</h1>
       {error && (
-        <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>
+        <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
         </div>
       )}
@@ -75,7 +75,7 @@ export default function RewardsClient({ rewards }: { rewards: Reward[] }) {
           <h2 style={{ color: 'var(--warning)', marginBottom: '1.5rem' }}>Proposed by Kids</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {proposedRewards.map((reward) => (
-              <div key={reward.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px' }}>
+              <div key={reward.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)', padding: '1rem', borderRadius: '8px' }}>
                 <div>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{reward.title}</div>
                   <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.25rem' }}>

@@ -100,7 +100,7 @@ export default function MissionsManager({
     <div>
       <h1 style={{ marginBottom: '2rem' }}>{heading}</h1>
       {error && (
-        <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>
+        <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
         </div>
       )}

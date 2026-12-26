@@ -265,7 +265,7 @@ export default function DashboardClient({
         </button>
       </div>
       {error && (
-        <div style={{ color: 'var(--danger)', padding: '1rem', background: 'rgba(239,68,68,0.1)', borderRadius: '8px', marginBottom: '2rem' }}>
+        <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
         </div>
       )}
@@ -287,7 +287,7 @@ export default function DashboardClient({
               <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Your Pending Redemptions</h2>
               <p className="text-muted">Another parent needs to approve these requests.</p>
               {ownPendingRedemptions.map((redemption) => (
-                <div key={redemption.id} style={{ background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', marginTop: '0.75rem' }}>
+                <div key={redemption.id} style={{ background: 'var(--panel)', padding: '1rem', borderRadius: '8px', marginTop: '0.75rem' }}>
                   <strong>{redemption.reward.title}</strong> · {redemption.reward.pointsCost} pts
                 </div>
               ))}
@@ -315,7 +315,7 @@ export default function DashboardClient({
               <h2 style={{ marginBottom: '1rem' }}>Used Rewards</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {usedMine.map((redemption) => (
-                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                     <strong>{redemption.reward.title}</strong>
                     <div>
                       <div style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>Used</div>
@@ -427,7 +427,7 @@ export default function DashboardClient({
               <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Redemptions</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {otherPendingRedemptions.map((redemption) => (
-                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px' }}>
+                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)', padding: '1rem', borderRadius: '8px' }}>
                     <div>
                       <strong>{redemption.user.name}</strong> wants to redeem <strong>{redemption.reward.title}</strong> for {redemption.reward.pointsCost} points.
                     </div>
@@ -446,7 +446,7 @@ export default function DashboardClient({
               <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>Ready to Use / Unfulfilled Rewards</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {readyToUseRedemptions.map((redemption) => (
-                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                     <div>
                       <strong>{redemption.user.name}</strong> can use <strong>{redemption.reward.title}</strong>
                       <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
@@ -478,7 +478,7 @@ export default function DashboardClient({
                       : 'var(--secondary)';
 
                   return (
-                    <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--background-start)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
+                    <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                       <div>
                         <strong>{redemption.user.name}</strong> · {redemption.reward.title}
                         <div style={{ color: badgeColor, fontWeight: 'bold', marginTop: '0.25rem' }}>{badgeLabel}</div>
@@ -517,7 +517,7 @@ export default function DashboardClient({
                   <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>Recent Activity</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {transactions.filter((tx) => tx.userId === member.id).slice(0, 5).map((tx) => (
-                      <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--background-start)', borderRadius: '6px' }}>
+                      <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--panel)', borderRadius: '6px' }}>
                         <div>
                           <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || 'Manual'}</span>
                           <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
