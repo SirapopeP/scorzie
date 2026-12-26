@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { proposeReward, requestRedemption, submitMission } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
+import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
+import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
+import StatusBadge from '@/components/StatusBadge';
 
 type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
 type Transaction = {
@@ -24,23 +27,8 @@ type Redemption = {
 function formatDateTime(value: Date | string) {
   return new Date(value).toLocaleString('en-GB');
 }
-type MissionCard = {
-  id: string;
-  title: string;
-  description: string | null;
-  points: number;
-  frequency: string;
-  status: 'AVAILABLE' | 'PENDING' | 'COMPLETED';
-  createdBy?: { name: string } | null;
-};
-type MissionHistory = {
-  id: string;
-  status: string;
-  note: string | null;
-  reviewerNote: string | null;
-  submittedAt: Date;
-  mission: { title: string; frequency: string; points: number };
-};
+type MissionCard = DashboardMissionCard;
+type MissionHistory = MissionHistoryItem;
 type PendingMission = {
   id: string;
   note: string | null;
@@ -52,14 +40,6 @@ type PendingMission = {
 function getErrorMessage(error: unknown) {
   if (error instanceof Error) return error.message;
   return 'Something went wrong';
-}
-
-function missionStatusLabel(mission: MissionCard) {
-  if (mission.status === 'PENDING') return 'Pending Approval';
-  if (mission.status === 'COMPLETED') {
-    return mission.frequency === 'DAILY' ? 'Completed Today' : 'Completed';
-  }
-  return 'Available';
 }
 
 export default function ChildDashboardClient({
@@ -126,62 +106,9 @@ export default function ChildDashboardClient({
     setSubmittingMissionId(null);
   };
 
-  const dailyMissions = missions.filter((mission) => mission.frequency === 'DAILY');
-  const oneTimeMissions = missions.filter((mission) => mission.frequency === 'ONE_TIME');
   const readyToUseRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && !redemption.usedAt);
   const usedRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && redemption.usedAt);
   const pendingOrRejected = redemptions.filter((redemption) => redemption.status !== 'APPROVED');
-
-  const renderMissionList = (items: MissionCard[], emptyLabel: string) => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-      {items.length === 0 && <p className="text-muted">{emptyLabel}</p>}
-      {items.map((mission) => (
-        <div key={mission.id} className="glass-panel" style={{ padding: '1.25rem' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <h3 style={{ margin: 0 }}>{mission.title}</h3>
-                <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
-                  {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
-                </span>
-              </div>
-              {mission.description && <p className="text-muted" style={{ margin: '0.4rem 0 0' }}>{mission.description}</p>}
-              <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.4rem' }}>{mission.points} pts</div>
-              {mission.createdBy && (
-                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                  From {mission.createdBy.name}
-                </div>
-              )}
-            </div>
-            <div style={{
-              fontWeight: 'bold',
-              color: mission.status === 'COMPLETED' ? 'var(--secondary)' : mission.status === 'PENDING' ? 'var(--warning)' : 'var(--primary)',
-            }}>
-              {missionStatusLabel(mission)}
-            </div>
-          </div>
-          {mission.status === 'AVAILABLE' && (
-            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>
-              <input
-                className="input-field"
-                style={{ flex: 1, minWidth: '180px' }}
-                placeholder="Optional note"
-                value={missionNotes[mission.id] ?? ''}
-                onChange={(e) => setMissionNotes((current) => ({ ...current, [mission.id]: e.target.value }))}
-              />
-              <button
-                className="btn btn-secondary"
-                disabled={submittingMissionId === mission.id}
-                onClick={() => handleSubmitMission(mission.id)}
-              >
-                {submittingMissionId === mission.id ? 'Submitting...' : 'Submit'}
-              </button>
-            </div>
-          )}
-        </div>
-      ))}
-    </div>
-  );
 
   return (
     <div style={{ padding: '2rem 0' }}>
@@ -233,13 +160,13 @@ export default function ChildDashboardClient({
         </div>
       )}
 
-      <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-        <h2 style={{ marginBottom: '1.5rem' }}>Missions</h2>
-        <h3 style={{ marginBottom: '1rem' }}>Daily Missions</h3>
-        {renderMissionList(dailyMissions, 'No daily missions right now.')}
-        <h3 style={{ margin: '2rem 0 1rem' }}>One-Time Missions</h3>
-        {renderMissionList(oneTimeMissions, 'No one-time missions right now.')}
-      </div>
+      <DashboardMissions
+        missions={missions}
+        missionNotes={missionNotes}
+        submittingMissionId={submittingMissionId}
+        onNoteChange={(missionId, note) => setMissionNotes((current) => ({ ...current, [missionId]: note }))}
+        onSubmit={handleSubmitMission}
+      />
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
         <div>
@@ -284,26 +211,7 @@ export default function ChildDashboardClient({
         <div>
           <h2 style={{ marginBottom: '1.5rem' }}>Recent History</h2>
 
-          {missionHistory.length > 0 && (
-            <div style={{ marginBottom: '2rem' }}>
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Missions</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {missionHistory.slice(0, 8).map((submission) => (
-                  <div key={submission.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
-                    <strong>{submission.mission.title}</strong>
-                    <div style={{
-                      color: submission.status === 'APPROVED' ? 'var(--secondary)' : submission.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
-                      fontWeight: 'bold',
-                      marginTop: '0.25rem',
-                    }}>
-                      {submission.status}
-                    </div>
-                    {submission.reviewerNote && <div className="text-muted">{submission.reviewerNote}</div>}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          <MissionHistoryList submissions={missionHistory} />
 
           {pendingOrRejected.length > 0 && (
             <div style={{ marginBottom: '2rem' }}>
@@ -312,12 +220,8 @@ export default function ChildDashboardClient({
                 {pendingOrRejected.slice(0, 5).map((redemption) => (
                   <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
                     <strong>{redemption.reward.title}</strong>
-                    <div style={{
-                      color: redemption.status === 'REJECTED' ? 'var(--danger)' : 'var(--warning)',
-                      fontWeight: 'bold',
-                      marginTop: '0.25rem',
-                    }}>
-                      {redemption.status}
+                    <div style={{ marginTop: '0.35rem' }}>
+                      <StatusBadge status={redemption.status} />
                     </div>
                   </div>
                 ))}
@@ -342,7 +246,7 @@ export default function ChildDashboardClient({
                       )}
                     </div>
                   </div>
-                  <div style={{ color: tx.amount > 0 ? 'var(--secondary)' : 'var(--danger)', fontWeight: 'bold' }}>
+                  <div className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? undefined : { color: 'var(--danger)', fontWeight: 'bold' }}>
                     {tx.amount > 0 ? '+' : ''}{tx.amount}
                   </div>
                 </div>

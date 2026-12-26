@@ -7,6 +7,7 @@ export function getLocalDateKey(date = new Date()): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getMissionDateKey(frequency: string, date = new Date()): string {
-  return frequency === 'DAILY' ? getLocalDateKey(date) : ONE_TIME_DATE_KEY;
+export function getMissionDateKey(frequency: string, date = new Date(), round = 1): string {
+  if (frequency === 'DAILY') return getLocalDateKey(date);
+  return round <= 1 ? ONE_TIME_DATE_KEY : `${ONE_TIME_DATE_KEY}-${round}`;
 }

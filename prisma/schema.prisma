@@ -88,6 +88,8 @@ model Mission {
   createdById    String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  round          Int      @default(1)
+  reopenedAt     DateTime?
 
   submissions MissionSubmission[]
 }
@@ -105,6 +107,8 @@ model MissionSubmission {
   reviewedById String?
   reviewedAt   DateTime?
   submittedAt  DateTime  @default(now())
+  awardedPoints Int?
+  round        Int       @default(1)
   dateKey      String // 'ONCE' for one-time missions, YYYY-MM-DD for daily missions
 
   @@index([userId, missionId, dateKey])
