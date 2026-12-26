@@ -1,7 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from './prisma';
 import { requireSession } from './auth';
-import { getLocalDateKey } from './dates';
+import { getFamilyDayRange, getFamilyMonthRange, getLocalDateKey } from './dates';
 import {
   HISTORY_PAGE_SIZE,
   isValidMonthKey,
@@ -39,19 +39,11 @@ function currentMonthKey(date = new Date()): string {
 }
 
 function monthRange(monthKey: string): { start: Date; end: Date } {
-  const [year, month] = monthKey.split('-').map(Number);
-  return {
-    start: new Date(year, month - 1, 1, 0, 0, 0, 0),
-    end: new Date(year, month, 1, 0, 0, 0, 0),
-  };
+  return getFamilyMonthRange(monthKey);
 }
 
 function localDayRange(dateKey: string): { start: Date; end: Date } {
-  const [year, month, day] = dateKey.split('-').map(Number);
-  return {
-    start: new Date(year, month - 1, day, 0, 0, 0, 0),
-    end: new Date(year, month - 1, day + 1, 0, 0, 0, 0),
-  };
+  return getFamilyDayRange(dateKey);
 }
 
 function listMonthDateKeys(monthKey: string): string[] {
@@ -62,12 +54,16 @@ function listMonthDateKeys(monthKey: string): string[] {
   });
 }
 
-function awardedOrMissionPoints(awardedPoints: number | null, missionPoints: number): number {
+function approvedPoints(awardedPoints: number | null, missionPoints: number): number {
   return awardedPoints ?? missionPoints;
 }
 
 function completionDateKey(reviewedAt: Date | null, submittedAt: Date): string {
   return getLocalDateKey(reviewedAt ?? submittedAt);
+}
+
+function isApprovedStatus(status: string): boolean {
+  return status === 'APPROVED';
 }
 
 function isDailyMissionApplicable(
@@ -88,6 +84,7 @@ function emptyDaySummary(userId: string): DayMemberSummary {
     oneTimeCompleted: 0,
     dailyCompleted: 0,
     dailyTotal: 0,
+    missionsCompleted: 0,
   };
 }
 
@@ -130,6 +127,7 @@ export async function getFamilyOverview(monthKey: string): Promise<FamilyOvervie
         missionId: true,
         dateKey: true,
         awardedPoints: true,
+        status: true,
         mission: { select: { points: true } },
       },
     }),
@@ -144,6 +142,7 @@ export async function getFamilyOverview(monthKey: string): Promise<FamilyOvervie
       },
       select: {
         userId: true,
+        status: true,
         reviewedAt: true,
         submittedAt: true,
         awardedPoints: true,
@@ -173,12 +172,15 @@ export async function getFamilyOverview(monthKey: string): Promise<FamilyOvervie
   const dailyCompletedIds = new Map<string, Set<string>>();
 
   for (const submission of approvedDaily) {
+    if (!isApprovedStatus(submission.status)) continue;
+
     const memberMap = dayMap.get(submission.dateKey);
     const summary = memberMap?.get(submission.userId);
     if (!summary) continue;
 
-    const points = awardedOrMissionPoints(submission.awardedPoints, submission.mission.points);
+    const points = approvedPoints(submission.awardedPoints, submission.mission.points);
     summary.pointsEarned += points;
+    summary.missionsCompleted += 1;
 
     const completedKey = `${submission.dateKey}:${submission.userId}`;
     const completedSet = dailyCompletedIds.get(completedKey) ?? new Set<string>();
@@ -187,12 +189,15 @@ export async function getFamilyOverview(monthKey: string): Promise<FamilyOvervie
   }
 
   for (const submission of approvedOneTime) {
+    if (!isApprovedStatus(submission.status)) continue;
+
     const dateKey = completionDateKey(submission.reviewedAt, submission.submittedAt);
     const summary = dayMap.get(dateKey)?.get(submission.userId);
     if (!summary) continue;
 
     summary.oneTimeCompleted += 1;
-    summary.pointsEarned += awardedOrMissionPoints(submission.awardedPoints, submission.mission.points);
+    summary.missionsCompleted += 1;
+    summary.pointsEarned += approvedPoints(submission.awardedPoints, submission.mission.points);
   }
 
   for (const dateKey of dateKeys) {
@@ -235,6 +240,9 @@ export async function getFamilyOverview(monthKey: string): Promise<FamilyOvervie
     dailyTrend: days.map((day) => ({
       dateKey: day.dateKey,
       pointsByUser: Object.fromEntries(day.members.map((member) => [member.userId, member.pointsEarned])),
+      completedByUser: Object.fromEntries(
+        day.members.map((member) => [member.userId, member.missionsCompleted]),
+      ),
     })),
   };
 }
@@ -319,8 +327,8 @@ export async function getFamilyHistory(filters: OverviewFilters): Promise<Family
       submittedAt: item.submittedAt,
       reviewedAt: item.reviewedAt,
       awardedPoints:
-        item.status === 'APPROVED'
-          ? awardedOrMissionPoints(item.awardedPoints, item.mission.points)
+        isApprovedStatus(item.status)
+          ? approvedPoints(item.awardedPoints, item.mission.points)
           : null,
       round: item.round,
       user: item.user,
