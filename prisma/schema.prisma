@@ -105,6 +105,7 @@ model MissionSubmission {
   reviewedById String?
   reviewedAt   DateTime?
   submittedAt  DateTime  @default(now())
+  awardedPoints Int?
   dateKey      String // 'ONCE' for one-time missions, YYYY-MM-DD for daily missions
 
   @@index([userId, missionId, dateKey])

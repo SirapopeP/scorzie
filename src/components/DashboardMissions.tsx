@@ -1,0 +1,155 @@
+'use client';
+
+import { useState } from 'react';
+
+export type DashboardMissionCard = {
+  id: string;
+  title: string;
+  description: string | null;
+  points: number;
+  frequency: string;
+  status: 'AVAILABLE' | 'PENDING' | 'COMPLETED';
+  completedAt?: Date | string | null;
+  createdBy?: { name: string } | null;
+};
+
+const COMPLETED_PREVIEW_COUNT = 2;
+
+function missionStatusLabel(mission: DashboardMissionCard) {
+  if (mission.status === 'PENDING') return 'Pending Approval';
+  if (mission.status === 'COMPLETED') {
+    return mission.frequency === 'DAILY' ? 'Completed Today' : 'Completed';
+  }
+  return 'Available';
+}
+
+function completedTime(mission: DashboardMissionCard) {
+  return mission.completedAt ? new Date(mission.completedAt).getTime() : 0;
+}
+
+export default function DashboardMissions({
+  missions,
+  missionNotes,
+  submittingMissionId,
+  onNoteChange,
+  onSubmit,
+}: {
+  missions: DashboardMissionCard[];
+  missionNotes: Record<string, string>;
+  submittingMissionId: string | null;
+  onNoteChange: (missionId: string, note: string) => void;
+  onSubmit: (missionId: string) => void;
+}) {
+  const [completedExpanded, setCompletedExpanded] = useState(false);
+
+  const openMissions = missions.filter((mission) => mission.status !== 'COMPLETED');
+  const dailyMissions = openMissions.filter((mission) => mission.frequency === 'DAILY');
+  const oneTimeMissions = openMissions.filter((mission) => mission.frequency === 'ONE_TIME');
+  const completedMissions = missions
+    .filter((mission) => mission.status === 'COMPLETED')
+    .sort((a, b) => completedTime(b) - completedTime(a));
+  const previewMissions = completedExpanded
+    ? completedMissions
+    : completedMissions.slice(0, COMPLETED_PREVIEW_COUNT);
+  const canToggleCompleted = completedMissions.length > COMPLETED_PREVIEW_COUNT;
+
+  const renderMissionList = (items: DashboardMissionCard[], emptyLabel: string, compact = false) => (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: compact ? '0.65rem' : '1rem' }}>
+      {items.length === 0 && <p className="text-muted">{emptyLabel}</p>}
+      {items.map((mission) => (
+        <div key={mission.id} className="glass-panel" style={{ padding: compact ? '0.9rem 1.1rem' : '1.25rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap' }}>
+            <div>
+              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: compact ? '1rem' : undefined }}>{mission.title}</h3>
+                <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
+                  {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
+                </span>
+              </div>
+              {!compact && mission.description && (
+                <p className="text-muted" style={{ margin: '0.4rem 0 0' }}>
+                  {mission.description}
+                </p>
+              )}
+              <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.4rem' }}>{mission.points} pts</div>
+              {mission.createdBy && (
+                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                  From {mission.createdBy.name}
+                </div>
+              )}
+            </div>
+            <div
+              style={{
+                fontWeight: 'bold',
+                color:
+                  mission.status === 'COMPLETED'
+                    ? 'var(--secondary)'
+                    : mission.status === 'PENDING'
+                      ? 'var(--warning)'
+                      : 'var(--primary)',
+              }}
+            >
+              {missionStatusLabel(mission)}
+            </div>
+          </div>
+          {mission.status === 'AVAILABLE' && (
+            <div style={{ display: 'flex', gap: '0.75rem', marginTop: '1rem', flexWrap: 'wrap' }}>
+              <input
+                className="input-field"
+                style={{ flex: 1, minWidth: '180px' }}
+                placeholder="Optional note"
+                value={missionNotes[mission.id] ?? ''}
+                onChange={(e) => onNoteChange(mission.id, e.target.value)}
+              />
+              <button
+                className="btn btn-secondary"
+                disabled={submittingMissionId === mission.id}
+                onClick={() => onSubmit(mission.id)}
+              >
+                {submittingMissionId === mission.id ? 'Submitting...' : 'Submit'}
+              </button>
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+
+  return (
+    <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
+      <h2 style={{ marginBottom: '1.5rem' }}>Missions</h2>
+      <h3 style={{ marginBottom: '1rem' }}>Daily Missions</h3>
+      {renderMissionList(dailyMissions, 'No daily missions to complete right now.')}
+      <h3 style={{ margin: '2rem 0 1rem' }}>One-Time Missions</h3>
+      {renderMissionList(oneTimeMissions, 'No one-time missions to complete right now.')}
+
+      {completedMissions.length > 0 && (
+        <div style={{ marginTop: '2rem' }}>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              gap: '1rem',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              marginBottom: '1rem',
+            }}
+          >
+            <h3 style={{ margin: 0 }}>Completed</h3>
+            {canToggleCompleted && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ padding: '0.45rem 1rem', fontSize: '0.9rem' }}
+                onClick={() => setCompletedExpanded((current) => !current)}
+              >
+                {completedExpanded ? 'Show less' : `Show all (${completedMissions.length})`}
+              </button>
+            )}
+          </div>
+          {renderMissionList(previewMissions, 'No completed missions yet.', true)}
+        </div>
+      )}
+    </div>
+  );
+}

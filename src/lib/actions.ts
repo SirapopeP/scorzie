@@ -711,6 +711,8 @@ export async function reviewMissionSubmission(
       throw new Error('Only the mission creator can review this submission');
     }
 
+    const awardedPoints = status === 'APPROVED' ? submission.mission.points : null;
+
     await tx.missionSubmission.update({
       where: { id: submissionId },
       data: {
@@ -718,14 +720,15 @@ export async function reviewMissionSubmission(
         reviewerNote: normalizeOptionalText(reviewerNote),
         reviewedById: session.id,
         reviewedAt: new Date(),
+        awardedPoints,
       },
     });
 
-    if (status === 'APPROVED') {
+    if (status === 'APPROVED' && awardedPoints !== null) {
       await tx.transaction.create({
         data: {
           userId: submission.userId,
-          amount: submission.mission.points,
+          amount: awardedPoints,
           reason: `Mission approved: ${submission.mission.title}`,
           createdById: session.id,
         },
@@ -733,7 +736,7 @@ export async function reviewMissionSubmission(
       await tx.user.update({
         where: { id: submission.userId },
         data: {
-          pointsBalance: { increment: submission.mission.points },
+          pointsBalance: { increment: awardedPoints },
         },
       });
     }
@@ -780,15 +783,70 @@ export async function getMyMissions() {
       ...mission,
       dateKey,
       status,
+      completedAt: approved?.reviewedAt ?? approved?.submittedAt ?? null,
       latestSubmission: latest ?? null,
     };
   });
 
+  const history = await attachAwardedPoints(session.id, submissions.slice(0, 20));
+
   return {
     todayKey,
     missions: missionCards,
-    history: submissions.slice(0, 20),
+    history,
   };
+}
+
+async function attachAwardedPoints<T extends {
+  id: string;
+  status: string;
+  userId: string;
+  reviewedAt: Date | null;
+  reviewedById: string | null;
+  awardedPoints: number | null;
+  mission: { title: string; points: number };
+}>(userId: string, submissions: T[]) {
+  const needsLookup = submissions.some(
+    (submission) => submission.status === 'APPROVED' && submission.awardedPoints == null,
+  );
+
+  const approvalTransactions = needsLookup
+    ? await prisma.transaction.findMany({
+        where: {
+          userId,
+          amount: { gt: 0 },
+          reason: { startsWith: 'Mission approved:' },
+        },
+        orderBy: { timestamp: 'desc' },
+      })
+    : [];
+
+  const unusedTransactions = [...approvalTransactions];
+
+  return submissions.map((submission) => {
+    if (submission.status !== 'APPROVED') {
+      return { ...submission, awardedPoints: null };
+    }
+    if (submission.awardedPoints != null) {
+      return submission;
+    }
+
+    const reviewedAtMs = submission.reviewedAt?.getTime() ?? null;
+    const matchIndex = unusedTransactions.findIndex((transaction) => {
+      if (submission.reviewedById && transaction.createdById !== submission.reviewedById) {
+        return false;
+      }
+      if (reviewedAtMs == null) return false;
+      return Math.abs(transaction.timestamp.getTime() - reviewedAtMs) <= 5000;
+    });
+
+    if (matchIndex >= 0) {
+      const [matched] = unusedTransactions.splice(matchIndex, 1);
+      return { ...submission, awardedPoints: matched.amount };
+    }
+
+    return { ...submission, awardedPoints: submission.mission.points };
+  });
 }
 
 export async function submitMission(missionId: string, note?: string) {
