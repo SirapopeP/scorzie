@@ -5,6 +5,8 @@ RUN apt-get update -y && apt-get install -y openssl python3 make g++ \
 FROM base AS deps
 WORKDIR /app
 COPY package.json package-lock.json* ./
+COPY prisma ./prisma
+COPY prisma7.config.ts ./
 RUN npm ci
 
 FROM base AS builder
