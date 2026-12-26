@@ -255,6 +255,8 @@ export default function MissionsManager({
   };
 
   const canManage = (mission: Mission) => canModerateAll || mission.createdById === currentUserId;
+  const canReopen = (mission: Mission) =>
+    Boolean(mission.canReopen) && mission.createdById === currentUserId;
   const isParentEditing = canModerateAll && Boolean(editingMission);
   const isCreatorEditing = !canModerateAll && Boolean(editingId);
 
@@ -343,7 +345,7 @@ export default function MissionsManager({
                 <button className="btn btn-outline" onClick={() => startEdit(mission)}>
                   Edit
                 </button>
-                {mission.canReopen && (
+                {canReopen(mission) && (
                   <button
                     className="btn btn-secondary"
                     onClick={async () => {
