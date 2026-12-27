@@ -464,7 +464,15 @@ export default function DashboardClient({
             <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.amount}</label>
-                <input type="number" required min="1" className="input-field" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} />
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max={actionType === 'DEDUCT' ? selectedMember.pointsBalance : undefined}
+                  className="input-field"
+                  value={amount || ''}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                />
               </div>
 
               <div>

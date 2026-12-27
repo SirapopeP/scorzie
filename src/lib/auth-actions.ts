@@ -55,11 +55,6 @@ export async function createInitialParent(data: {
   theme?: string;
   colorMode?: string;
 }) {
-  const userCount = await prisma.user.count();
-  if (userCount > 0) {
-    return { error: 'Setup is already complete' };
-  }
-
   const name = data.name.trim();
   if (!name) {
     return { error: 'Name is required' };
@@ -70,15 +65,27 @@ export async function createInitialParent(data: {
     return { error: pinError };
   }
 
-  const parent = await prisma.user.create({
-    data: {
-      name,
-      role: 'PARENT',
-      pin: await hashPin(data.pin.trim()),
-      theme: isThemeId(data.theme) ? data.theme : DEFAULT_THEME,
-      colorMode: isColorMode(data.colorMode) ? data.colorMode : DEFAULT_COLOR_MODE,
-    },
+  const hashedPin = await hashPin(data.pin.trim());
+  const parent = await prisma.$transaction(async (tx) => {
+    const userCount = await tx.user.count();
+    if (userCount > 0) {
+      return null;
+    }
+
+    return tx.user.create({
+      data: {
+        name,
+        role: 'PARENT',
+        pin: hashedPin,
+        theme: isThemeId(data.theme) ? data.theme : DEFAULT_THEME,
+        colorMode: isColorMode(data.colorMode) ? data.colorMode : DEFAULT_COLOR_MODE,
+      },
+    });
   });
+
+  if (!parent) {
+    return { error: 'Setup is already complete' };
+  }
 
   await createSession(parent.id, 'PARENT');
   redirect('/parent');
@@ -125,10 +132,14 @@ export async function setupLegacyParentPin(userId: string, pin: string) {
     return { error: pinError };
   }
 
-  await prisma.user.update({
-    where: { id: user.id },
-    data: { pin: await hashPin(pin.trim()) },
+  const hashedPin = await hashPin(pin.trim());
+  const updated = await prisma.user.updateMany({
+    where: { id: user.id, role: 'PARENT', pin: null },
+    data: { pin: hashedPin },
   });
+  if (updated.count !== 1) {
+    return { error: 'This account already has a PIN' };
+  }
 
   await createSession(user.id, 'PARENT');
   redirect('/parent');

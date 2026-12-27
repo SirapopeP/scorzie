@@ -20,7 +20,7 @@ export async function generateMetadata(): Promise<Metadata> {
     manifest: "/manifest.webmanifest",
     appleWebApp: {
       capable: true,
-      title: "KidRewards",
+      title: dict.common.appName,
       statusBarStyle: "default",
     },
     icons: {

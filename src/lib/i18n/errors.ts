@@ -19,6 +19,8 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'This family member has history and cannot be deleted': 'memberHasHistory',
   'At least one parent account is required': 'atLeastOneParent',
   'Tag name is required': 'tagNameRequired',
+  'Tag not found': 'tagNotFound',
+  'Tag type does not match this points change': 'tagTypeMismatch',
   'Family member not found': 'familyMemberNotFound',
   'Amount must be a non-zero integer': 'amountNonZero',
   'Title is required': 'titleRequired',

@@ -324,6 +324,8 @@ export const en = {
     memberHasHistory: 'This family member has history and cannot be deleted',
     atLeastOneParent: 'At least one parent account is required',
     tagNameRequired: 'Tag name is required',
+    tagNotFound: 'Tag not found',
+    tagTypeMismatch: 'Tag type does not match this points change',
     familyMemberNotFound: 'Family member not found',
     amountNonZero: 'Amount must be a non-zero integer',
     titleRequired: 'Title is required',

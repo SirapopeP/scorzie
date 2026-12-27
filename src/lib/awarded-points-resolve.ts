@@ -46,16 +46,16 @@ export async function loadApprovalTransactionsByUser(
   return transactionsByUser;
 }
 
-export async function attachAwardedPointsForUser<T extends AwardMatchSubmission>(
+export async function attachAwardedPointsForUser<T extends ResolvableSubmission>(
   userId: string,
   submissions: T[],
 ): Promise<Array<T & { awardedPoints: number | null }>> {
-  const needsLookup = submissions.some(submissionNeedsAwardedPointsLookup);
-  const approvalTransactions = needsLookup
-    ? ((await loadApprovalTransactionsByUser([userId])).get(userId) ?? [])
-    : [];
-
-  return applyAwardedPointsResolution(submissions, approvalTransactions);
+  return resolveAwardedPointsForSubmissions(
+    submissions.map((submission) => ({
+      ...submission,
+      userId: submission.userId || userId,
+    })),
+  );
 }
 
 export async function resolveAwardedPointsForSubmissions<T extends ResolvableSubmission>(

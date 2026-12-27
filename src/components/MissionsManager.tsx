@@ -30,6 +30,7 @@ type Mission = {
   category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
   round?: number;
   canReopen?: boolean;
+  frequencyLocked?: boolean;
 };
 
 type MissionForm = {
@@ -86,6 +87,7 @@ function MissionFields({
   categories,
   categorySelectId,
   includeActiveStatus = false,
+  frequencyLocked = false,
   onDirty,
 }: {
   form: MissionForm;
@@ -94,6 +96,7 @@ function MissionFields({
   categories: CategoryOption[];
   categorySelectId: string;
   includeActiveStatus?: boolean;
+  frequencyLocked?: boolean;
   onDirty?: () => void;
 }) {
   const { dict, t } = useI18n();
@@ -162,11 +165,17 @@ function MissionFields({
           <select
             className="input-field"
             value={form.frequency}
+            disabled={frequencyLocked}
             onChange={(e) => updateForm({ ...form, frequency: e.target.value as 'ONE_TIME' | 'DAILY' })}
           >
             <option value="DAILY">{dict.common.daily}</option>
             <option value="ONE_TIME">{dict.common.oneTime}</option>
           </select>
+          {frequencyLocked && (
+            <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
+              {dict.errors.missionFrequencyLocked}
+            </p>
+          )}
         </div>
         <div>
           <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.assignTo}</label>
@@ -332,6 +341,7 @@ export default function MissionsManager({
             assignOptions={isCreatorEditing ? editAssignOptions : createAssignOptions}
             categories={isCreatorEditing ? editCategories : categories}
             categorySelectId={isCreatorEditing ? 'edit-mission-category' : 'create-mission-category'}
+            frequencyLocked={Boolean(isCreatorEditing && editingMission?.frequencyLocked)}
             onDirty={() => setError('')}
           />
           <div style={{ display: 'flex', gap: '1rem' }}>
@@ -464,6 +474,7 @@ export default function MissionsManager({
                 categories={editCategories}
                 categorySelectId="parent-edit-mission-category"
                 includeActiveStatus
+                frequencyLocked={Boolean(editingMission.frequencyLocked)}
                 onDirty={() => setError('')}
               />
               <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem' }}>

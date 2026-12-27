@@ -333,7 +333,7 @@ export default function OverviewClient({
 
   const navigate = (patch: Partial<OverviewFilters>, resetPage = true) => {
     const query = buildQuery(filters, patch, resetPage);
-    router.push(query ? `${pathname}?${query}` : pathname);
+    router.push(query ? `${pathname}?${query}` : pathname, { scroll: false });
   };
 
   const handleDayClick = (dateKey: string) => {

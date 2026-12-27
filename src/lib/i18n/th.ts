@@ -325,6 +325,8 @@ export const th: Dictionary = {
     memberHasHistory: 'สมาชิกคนนี้มีประวัติการใช้งาน จึงลบไม่ได้',
     atLeastOneParent: 'ต้องมีบัญชีผู้ปกครองอย่างน้อย 1 คน',
     tagNameRequired: 'กรุณาใส่ชื่อแท็ก',
+    tagNotFound: 'ไม่พบแท็กนี้',
+    tagTypeMismatch: 'ประเภทแท็กไม่ตรงกับการให้หรือหักคะแนน',
     familyMemberNotFound: 'ไม่พบสมาชิกครอบครัว',
     amountNonZero: 'จำนวนต้องเป็นเลขจำนวนเต็มที่ไม่ใช่ศูนย์',
     titleRequired: 'กรุณาใส่ชื่อ',

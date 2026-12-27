@@ -94,6 +94,9 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!user || (user.role !== 'PARENT' && user.role !== 'CHILD')) {
     return null;
   }
+  if (user.role !== payload.role) {
+    return null;
+  }
 
   return {
     id: user.id,

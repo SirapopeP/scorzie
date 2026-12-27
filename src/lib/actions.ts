@@ -9,6 +9,7 @@ import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
 import { attachAwardedPointsForUser } from './awarded-points-resolve';
 import { namedUserSelect, publicUserSelect } from './public-user';
+import { decrementUserPointsIfEnough, incrementUserPoints } from './points';
 import {
   missionApprovedReason,
   redemptionRefundAmount,
@@ -246,15 +247,30 @@ export async function addPoints(data: {
     throw new Error('Amount must be a non-zero integer');
   }
 
+  const expectedTagType = data.amount > 0 ? 'EARN' : 'SPEND';
   let finalTagId = data.tagId;
   if (data.newTagName && !finalTagId) {
-    const type = data.amount > 0 ? 'EARN' : 'SPEND';
-    const newTag = await createTag({ name: data.newTagName, type });
+    const newTag = await createTag({ name: data.newTagName, type: expectedTagType });
     finalTagId = newTag.id;
+  } else if (finalTagId) {
+    const tag = await prisma.tag.findUnique({
+      where: { id: finalTagId },
+      select: { id: true, type: true },
+    });
+    if (!tag) throw new Error('Tag not found');
+    if (tag.type !== expectedTagType) {
+      throw new Error('Tag type does not match this points change');
+    }
   }
 
-  await prisma.$transaction([
-    prisma.transaction.create({
+  await prisma.$transaction(async (tx) => {
+    if (data.amount < 0) {
+      await decrementUserPointsIfEnough(tx, member.id, -data.amount);
+    } else {
+      await incrementUserPoints(tx, member.id, data.amount);
+    }
+
+    await tx.transaction.create({
       data: {
         userId: member.id,
         amount: data.amount,
@@ -262,16 +278,8 @@ export async function addPoints(data: {
         tagId: finalTagId,
         createdById: parent.id,
       },
-    }),
-    prisma.user.update({
-      where: { id: member.id },
-      data: {
-        pointsBalance: {
-          increment: data.amount,
-        },
-      },
-    }),
-  ]);
+    });
+  });
 
   revalidateApp();
 }
@@ -440,18 +448,7 @@ export async function requestRedemption(rewardId: string) {
 
     const parentCount = await tx.user.count({ where: { role: 'PARENT' } });
     const autoApprove = member.role === 'PARENT' && parentCount <= 1;
-    const deducted = await tx.user.updateMany({
-      where: {
-        id: member.id,
-        pointsBalance: { gte: reward.pointsCost },
-      },
-      data: {
-        pointsBalance: { decrement: reward.pointsCost },
-      },
-    });
-    if (deducted.count !== 1) {
-      throw new Error('Not enough points');
-    }
+    await decrementUserPointsIfEnough(tx, member.id, reward.pointsCost);
 
     await tx.transaction.create({
       data: {
@@ -500,12 +497,7 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
     }
 
     if (status === 'REJECTED') {
-      await tx.user.update({
-        where: { id: redemption.userId },
-        data: {
-          pointsBalance: { increment: refundAmount },
-        },
-      });
+      await incrementUserPoints(tx, redemption.userId, refundAmount);
       await tx.transaction.create({
         data: {
           userId: redemption.userId,
@@ -723,6 +715,7 @@ export async function getMissions() {
   return missions.map(({ submissions, ...mission }) => ({
     ...mission,
     canReopen: canReopenMission(session, { ...mission, submissions }),
+    frequencyLocked: submissions.length > 0,
   }));
 }
 
@@ -802,43 +795,52 @@ export async function reopenMission(id: string) {
   const session = await requireSession();
   if (!id?.trim()) throw new Error('Mission is required');
 
-  const mission = await prisma.mission.findUnique({
-    where: { id },
-    include: { submissions: { select: { status: true, round: true } } },
-  });
-  if (!mission || mission.isArchived) throw new Error('Mission not found');
-  if (!isMissionCreator(mission.createdById, session.id)) {
-    throw new Error('Forbidden');
-  }
-  if (!mission.isActive) throw new Error('Only active missions can be re-opened');
-  if (mission.frequency !== 'ONE_TIME') {
-    throw new Error('Only one-time missions can be re-opened');
-  }
+  await prisma.$transaction(async (tx) => {
+    const mission = await tx.mission.findUnique({
+      where: { id },
+      include: { submissions: { select: { status: true, round: true } } },
+    });
+    if (!mission || mission.isArchived) throw new Error('Mission not found');
+    if (!isMissionCreator(mission.createdById, session.id)) {
+      throw new Error('Forbidden');
+    }
+    if (!mission.isActive) throw new Error('Only active missions can be re-opened');
+    if (mission.frequency !== 'ONE_TIME') {
+      throw new Error('Only one-time missions can be re-opened');
+    }
 
-  const current = currentRoundSubmissions(mission.round, mission.submissions);
-  if (current.some((submission) => submission.status === 'PENDING')) {
-    throw new Error('This mission is waiting for approval');
-  }
-  if (!current.some((submission) => submission.status === 'APPROVED')) {
-    throw new Error('Only completed one-time missions can be re-opened');
-  }
+    const current = currentRoundSubmissions(mission.round, mission.submissions);
+    if (current.some((submission) => submission.status === 'PENDING')) {
+      throw new Error('This mission is waiting for approval');
+    }
+    if (!current.some((submission) => submission.status === 'APPROVED')) {
+      throw new Error('Only completed one-time missions can be re-opened');
+    }
 
-  const reopened = await prisma.mission.updateMany({
-    where: {
-      id: mission.id,
-      round: mission.round,
-      isActive: true,
-      isArchived: false,
-      frequency: 'ONE_TIME',
-    },
-    data: {
-      round: mission.round + 1,
-      reopenedAt: new Date(),
-    },
+    const pendingCount = await tx.missionSubmission.count({
+      where: { missionId: mission.id, round: mission.round, status: 'PENDING' },
+    });
+    if (pendingCount > 0) {
+      throw new Error('This mission is waiting for approval');
+    }
+
+    const reopened = await tx.mission.updateMany({
+      where: {
+        id: mission.id,
+        round: mission.round,
+        isActive: true,
+        isArchived: false,
+        frequency: 'ONE_TIME',
+      },
+      data: {
+        round: mission.round + 1,
+        reopenedAt: new Date(),
+      },
+    });
+    if (reopened.count !== 1) {
+      throw new Error('Only completed one-time missions can be re-opened');
+    }
   });
-  if (reopened.count !== 1) {
-    throw new Error('Only completed one-time missions can be re-opened');
-  }
 
   revalidateApp();
 }
@@ -940,12 +942,7 @@ export async function reviewMissionSubmission(
           createdById: session.id,
         },
       });
-      await tx.user.update({
-        where: { id: submission.userId },
-        data: {
-          pointsBalance: { increment: awardedPoints },
-        },
-      });
+      await incrementUserPoints(tx, submission.userId, awardedPoints);
     }
   });
 
@@ -1016,20 +1013,19 @@ export async function getMyMissions() {
 export async function submitMission(missionId: string, note?: string) {
   const session = await requireSession();
 
-  const mission = await prisma.mission.findUnique({ where: { id: missionId } });
-  if (!mission || !mission.isActive || mission.isArchived) {
-    throw new Error('Mission is not available');
-  }
-  if (mission.createdById === session.id) {
-    throw new Error('You cannot submit a mission you created');
-  }
-  if (mission.assignedUserId && mission.assignedUserId !== session.id) {
-    throw new Error('This mission is not assigned to you');
-  }
-
-  const dateKey = getMissionDateKey(mission.frequency, new Date(), mission.round);
-
   await prisma.$transaction(async (tx) => {
+    const mission = await tx.mission.findUnique({ where: { id: missionId } });
+    if (!mission || !mission.isActive || mission.isArchived) {
+      throw new Error('Mission is not available');
+    }
+    if (mission.createdById === session.id) {
+      throw new Error('You cannot submit a mission you created');
+    }
+    if (mission.assignedUserId && mission.assignedUserId !== session.id) {
+      throw new Error('This mission is not assigned to you');
+    }
+
+    const dateKey = getMissionDateKey(mission.frequency, new Date(), mission.round);
     const blocking = await tx.missionSubmission.findFirst({
       where: {
         missionId: mission.id,

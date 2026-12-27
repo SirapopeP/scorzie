@@ -1,4 +1,4 @@
-import { getLocalDateKey } from './dates';
+import { getLocalDateKey, isValidDateKey, isValidMonthKey as isCalendarMonthKey } from './dates';
 
 export const HISTORY_PAGE_SIZE = 10;
 
@@ -92,14 +92,6 @@ function firstParam(value: string | string[] | undefined): string | undefined {
   return value;
 }
 
-function isMonthKey(value: string): boolean {
-  return /^\d{4}-\d{2}$/.test(value);
-}
-
-function isDateKey(value: string): boolean {
-  return /^\d{4}-\d{2}-\d{2}$/.test(value);
-}
-
 function currentMonthKey(date = new Date()): string {
   return getLocalDateKey(date).slice(0, 7);
 }
@@ -114,8 +106,8 @@ export function parseOverviewFilters(params: OverviewSearchParams): OverviewFilt
   const sortParam = firstParam(params.sort);
   const pageParam = Number(firstParam(params.page) ?? '1');
 
-  const month = monthParam && isMonthKey(monthParam) ? monthParam : currentMonthKey();
-  const date = dateParam && isDateKey(dateParam) ? dateParam : null;
+  const month = monthParam && isCalendarMonthKey(monthParam) ? monthParam : currentMonthKey();
+  const date = dateParam && isValidDateKey(dateParam) ? dateParam : null;
   const status = HISTORY_STATUSES.includes(statusParam as HistoryStatusFilter)
     ? (statusParam as HistoryStatusFilter)
     : 'ALL';
@@ -146,5 +138,5 @@ export function shiftMonthKey(monthKey: string, delta: number): string {
 }
 
 export function isValidMonthKey(value: string): boolean {
-  return isMonthKey(value);
+  return isCalendarMonthKey(value);
 }
