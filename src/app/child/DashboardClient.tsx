@@ -11,6 +11,7 @@ import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
 import type { CategoryOption } from '@/lib/category-types';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type Reward = {
   id: string;
@@ -65,6 +66,7 @@ export default function ChildDashboardClient({
   rewardCategories: CategoryOption[];
 }) {
   const { dict, t, getErrorMessage, formatDateTime, translateReason } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [proposeTitle, setProposeTitle] = useState('');
@@ -81,6 +83,7 @@ export default function ChildDashboardClient({
     setError('');
     try {
       await requestRedemption(rewardId);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -102,6 +105,7 @@ export default function ChildDashboardClient({
       setProposeCost(10);
       setProposeCategoryId('');
       alert(dict.dashboard.rewardProposed);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -114,6 +118,7 @@ export default function ChildDashboardClient({
     try {
       await submitMission(missionId, missionNotes[missionId]);
       setMissionNotes((current) => ({ ...current, [missionId]: '' }));
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }

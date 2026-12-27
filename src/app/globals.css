@@ -773,6 +773,17 @@ body {
   font-weight: 700;
 }
 
+.status-points-spent {
+  color: var(--status-rejected);
+  font-weight: 700;
+}
+
+.status-points-refunded {
+  color: var(--text-secondary);
+  font-weight: 700;
+  text-decoration: line-through;
+}
+
 .category-tag {
   display: inline-flex;
   align-items: center;
@@ -1685,9 +1696,9 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
 }
 
 .overview-calendar-list-member {
-  display: grid;
-  grid-template-columns: minmax(70px, 1fr) auto auto auto;
-  gap: 0.5rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.65rem;
   align-items: center;
   font-size: 0.85rem;
   margin-top: 0.4rem;
@@ -1729,6 +1740,6 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   }
 
   .overview-calendar-list-member {
-    grid-template-columns: 1fr 1fr;
+    gap: 0.3rem 0.55rem;
   }
 }

@@ -2,6 +2,7 @@
 
 import { reviewMissionSubmission } from '@/lib/actions';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type PendingMission = {
   id: string;
@@ -19,6 +20,7 @@ export default function PendingMissionApprovals({
   onError: (message: string) => void;
 }) {
   const { dict, t, getErrorMessage } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
 
   if (pendingMissions.length === 0) return null;
 
@@ -26,6 +28,7 @@ export default function PendingMissionApprovals({
     onError('');
     try {
       await reviewMissionSubmission(id, isApproved ? 'APPROVED' : 'REJECTED');
+      refreshAfterMutation();
     } catch (err) {
       onError(getErrorMessage(err));
     }

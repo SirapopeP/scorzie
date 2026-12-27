@@ -4,11 +4,17 @@ import { getFamilyDayRange, getFamilyMonthRange, getLocalDateKey } from './dates
 import { resolveAwardedPointsForSubmissions } from './awarded-points-resolve';
 import {
   HISTORY_PAGE_SIZE,
+  isSpentRedemptionStatus,
   isValidMonthKey,
+  redemptionDisplayStatus,
+  redemptionPointsCost,
   type CalendarDay,
   type DayMemberSummary,
+  type FamilyHistoryItem,
   type FamilyHistoryResult,
+  type FamilyMissionHistoryItem,
   type FamilyOverviewData,
+  type FamilyRewardHistoryItem,
   type HistorySort,
   type OverviewFilters,
 } from './overview-shared';
@@ -33,6 +39,23 @@ type HistorySubmissionRow = {
   round: number;
   user: { id: string; name: string };
   mission: { title: string; frequency: string; points: number };
+};
+
+type HistoryRedemptionRow = {
+  id: string;
+  userId: string;
+  status: string;
+  timestamp: Date;
+  usedAt: Date | null;
+  pointsCost: number | null;
+  user: { id: string; name: string };
+  reward: { title: string; pointsCost: number };
+};
+
+type HistorySortRow = {
+  item: FamilyHistoryItem;
+  occurredAt: Date;
+  sortPoints: number;
 };
 
 function currentMonthKey(date = new Date()): string {
@@ -78,6 +101,8 @@ function emptyDaySummary(userId: string): DayMemberSummary {
   return {
     userId,
     pointsEarned: 0,
+    pointsSpent: 0,
+    redemptionsCount: 0,
     oneTimeCompleted: 0,
     dailyCompleted: 0,
     dailyTotal: 0,
@@ -89,7 +114,7 @@ function isPointsSort(sort: HistorySort): boolean {
   return sort === 'points-desc' || sort === 'points-asc';
 }
 
-function historySortPoints(item: {
+function missionHistorySortPoints(item: {
   status: string;
   awardedPoints: number | null;
   mission: { points: number };
@@ -100,19 +125,29 @@ function historySortPoints(item: {
   return item.mission.points;
 }
 
-function compareHistoryByPoints(
-  left: HistorySubmissionRow,
-  right: HistorySubmissionRow,
-  sort: HistorySort,
-): number {
-  const leftPoints = historySortPoints(left);
-  const rightPoints = historySortPoints(right);
-  const pointsDelta = sort === 'points-asc' ? leftPoints - rightPoints : rightPoints - leftPoints;
-  if (pointsDelta !== 0) return pointsDelta;
+function rewardHistorySortPoints(item: FamilyRewardHistoryItem): number {
+  if (item.refunded) return 0;
+  return -item.pointsCost;
+}
 
-  const submittedDelta = right.submittedAt.getTime() - left.submittedAt.getTime();
-  if (submittedDelta !== 0) return submittedDelta;
-  return right.id.localeCompare(left.id);
+function historyOccurredAt(item: FamilyHistoryItem): Date {
+  if (item.kind === 'reward') return item.timestamp;
+  if (item.status === 'PENDING') return item.submittedAt;
+  return item.reviewedAt ?? item.submittedAt;
+}
+
+function compareHistoryRows(left: HistorySortRow, right: HistorySortRow, sort: HistorySort): number {
+  if (isPointsSort(sort)) {
+    const pointsDelta =
+      sort === 'points-asc' ? left.sortPoints - right.sortPoints : right.sortPoints - left.sortPoints;
+    if (pointsDelta !== 0) return pointsDelta;
+  }
+
+  const leftTime = left.occurredAt.getTime();
+  const rightTime = right.occurredAt.getTime();
+  const dateDelta = sort === 'date-asc' ? leftTime - rightTime : rightTime - leftTime;
+  if (dateDelta !== 0) return dateDelta;
+  return right.item.id.localeCompare(left.item.id);
 }
 
 export async function loadFamilyOverview(monthKey: string): Promise<FamilyOverviewData> {
@@ -120,72 +155,86 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
   const { start, end } = monthRange(month);
   const dateKeys = listMonthDateKeys(month);
 
-  const [members, dailyMissions, approvedDaily, approvedOneTime, completedCounts] = await Promise.all([
-    prisma.user.findMany({
-      orderBy: { name: 'asc' },
-      select: {
-        id: true,
-        name: true,
-        role: true,
-        pointsBalance: true,
-      },
-    }),
-    prisma.mission.findMany({
-      where: { frequency: 'DAILY' },
-      select: {
-        id: true,
-        assignedUserId: true,
-        createdById: true,
-        createdAt: true,
-        isActive: true,
-        isArchived: true,
-      },
-    }),
-    prisma.missionSubmission.findMany({
-      where: {
-        status: 'APPROVED',
-        dateKey: { startsWith: month },
-        mission: { frequency: 'DAILY' },
-      },
-      select: {
-        id: true,
-        userId: true,
-        missionId: true,
-        dateKey: true,
-        awardedPoints: true,
-        status: true,
-        reviewedAt: true,
-        reviewedById: true,
-        submittedAt: true,
-        mission: { select: { points: true } },
-      },
-    }),
-    prisma.missionSubmission.findMany({
-      where: {
-        status: 'APPROVED',
-        mission: { frequency: 'ONE_TIME' },
-        OR: [
-          { reviewedAt: { gte: start, lt: end } },
-          { reviewedAt: null, submittedAt: { gte: start, lt: end } },
-        ],
-      },
-      select: {
-        id: true,
-        userId: true,
-        status: true,
-        reviewedAt: true,
-        reviewedById: true,
-        submittedAt: true,
-        awardedPoints: true,
-        mission: { select: { points: true } },
-      },
-    }),
-    prisma.missionSubmission.groupBy({
-      by: ['userId'],
-      where: { status: 'APPROVED' },
-      _count: { _all: true },
-    }),
-  ]);
+  const [members, dailyMissions, approvedDaily, approvedOneTime, completedCounts, monthRedemptions] =
+    await Promise.all([
+      prisma.user.findMany({
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          name: true,
+          role: true,
+          pointsBalance: true,
+        },
+      }),
+      prisma.mission.findMany({
+        where: { frequency: 'DAILY' },
+        select: {
+          id: true,
+          assignedUserId: true,
+          createdById: true,
+          createdAt: true,
+          isActive: true,
+          isArchived: true,
+        },
+      }),
+      prisma.missionSubmission.findMany({
+        where: {
+          status: 'APPROVED',
+          dateKey: { startsWith: month },
+          mission: { frequency: 'DAILY' },
+        },
+        select: {
+          id: true,
+          userId: true,
+          missionId: true,
+          dateKey: true,
+          awardedPoints: true,
+          status: true,
+          reviewedAt: true,
+          reviewedById: true,
+          submittedAt: true,
+          mission: { select: { points: true } },
+        },
+      }),
+      prisma.missionSubmission.findMany({
+        where: {
+          status: 'APPROVED',
+          mission: { frequency: 'ONE_TIME' },
+          OR: [
+            { reviewedAt: { gte: start, lt: end } },
+            { reviewedAt: null, submittedAt: { gte: start, lt: end } },
+          ],
+        },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          reviewedAt: true,
+          reviewedById: true,
+          submittedAt: true,
+          awardedPoints: true,
+          mission: { select: { points: true } },
+        },
+      }),
+      prisma.missionSubmission.groupBy({
+        by: ['userId'],
+        where: { status: 'APPROVED' },
+        _count: { _all: true },
+      }),
+      prisma.redemption.findMany({
+        where: {
+          timestamp: { gte: start, lt: end },
+        },
+        select: {
+          id: true,
+          userId: true,
+          status: true,
+          timestamp: true,
+          pointsCost: true,
+          reward: { select: { pointsCost: true } },
+        },
+      }),
+    ]);
 
   const [resolvedDaily, resolvedOneTime] = await Promise.all([
     resolveAwardedPointsForSubmissions(approvedDaily),
@@ -236,6 +285,17 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
     summary.pointsEarned += submission.awardedPoints ?? 0;
   }
 
+  for (const redemption of monthRedemptions) {
+    const dateKey = getLocalDateKey(redemption.timestamp);
+    const summary = dayMap.get(dateKey)?.get(redemption.userId);
+    if (!summary) continue;
+
+    summary.redemptionsCount += 1;
+    if (isSpentRedemptionStatus(redemption.status)) {
+      summary.pointsSpent += redemptionPointsCost(redemption);
+    }
+  }
+
   for (const dateKey of dateKeys) {
     const memberMap = dayMap.get(dateKey);
     if (!memberMap) continue;
@@ -276,6 +336,7 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
     dailyTrend: days.map((day) => ({
       dateKey: day.dateKey,
       pointsByUser: Object.fromEntries(day.members.map((member) => [member.userId, member.pointsEarned])),
+      spentByUser: Object.fromEntries(day.members.map((member) => [member.userId, member.pointsSpent])),
       completedByUser: Object.fromEntries(
         day.members.map((member) => [member.userId, member.missionsCompleted]),
       ),
@@ -295,13 +356,23 @@ function oneTimeDateClause(dateKey: string): Prisma.MissionSubmissionWhereInput 
   };
 }
 
+function includesMissionHistory(filters: OverviewFilters): boolean {
+  if (filters.missionType === 'REWARD') return false;
+  if (filters.status === 'USED') return false;
+  return true;
+}
+
+function includesRewardHistory(filters: OverviewFilters): boolean {
+  return filters.missionType === 'ALL' || filters.missionType === 'REWARD';
+}
+
 function historyWhere(filters: OverviewFilters): Prisma.MissionSubmissionWhereInput {
   const where: Prisma.MissionSubmissionWhereInput = {};
 
   if (filters.member) {
     where.userId = filters.member;
   }
-  if (filters.status !== 'ALL') {
+  if (filters.status !== 'ALL' && filters.status !== 'USED') {
     where.status = filters.status;
   }
 
@@ -317,22 +388,41 @@ function historyWhere(filters: OverviewFilters): Prisma.MissionSubmissionWhereIn
         oneTimeDateClause(filters.date),
       ];
     }
-  } else if (filters.missionType !== 'ALL') {
+  } else if (filters.missionType === 'DAILY' || filters.missionType === 'ONE_TIME') {
     where.mission = { frequency: filters.missionType };
   }
 
   return where;
 }
 
-function historyOrderBy(sort: HistorySort): Prisma.MissionSubmissionOrderByWithRelationInput[] {
-  if (sort === 'date-asc') {
-    return [{ submittedAt: 'asc' }, { id: 'asc' }];
+function redemptionHistoryWhere(filters: OverviewFilters): Prisma.RedemptionWhereInput {
+  const where: Prisma.RedemptionWhereInput = {};
+
+  if (filters.member) {
+    where.userId = filters.member;
   }
-  return [{ submittedAt: 'desc' }, { id: 'desc' }];
+
+  if (filters.status === 'USED') {
+    where.status = 'APPROVED';
+    where.usedAt = { not: null };
+  } else if (filters.status === 'APPROVED') {
+    where.status = 'APPROVED';
+    where.usedAt = null;
+  } else if (filters.status !== 'ALL') {
+    where.status = filters.status;
+  }
+
+  if (filters.date) {
+    const { start, end } = localDayRange(filters.date);
+    where.timestamp = { gte: start, lt: end };
+  }
+
+  return where;
 }
 
-function mapHistoryItem(item: HistorySubmissionRow) {
+function mapMissionHistoryItem(item: HistorySubmissionRow): FamilyMissionHistoryItem {
   return {
+    kind: 'mission',
     id: item.id,
     status: item.status,
     submittedAt: item.submittedAt,
@@ -344,38 +434,144 @@ function mapHistoryItem(item: HistorySubmissionRow) {
   };
 }
 
-export async function loadFamilyHistory(filters: OverviewFilters): Promise<FamilyHistoryResult> {
-  const where = historyWhere(filters);
-  const total = await prisma.missionSubmission.count({ where });
-  const totalPages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
-  const page = Math.min(filters.page, totalPages);
-  const sortByPoints = isPointsSort(filters.sort);
+function mapRewardHistoryItem(item: HistoryRedemptionRow): FamilyRewardHistoryItem {
+  const pointsCost = redemptionPointsCost(item);
+  return {
+    kind: 'reward',
+    id: item.id,
+    status: item.status,
+    displayStatus: redemptionDisplayStatus(item.status, item.usedAt),
+    timestamp: item.timestamp,
+    usedAt: item.usedAt,
+    pointsCost,
+    refunded: item.status === 'REJECTED',
+    user: item.user,
+    reward: { title: item.reward.title },
+  };
+}
+
+function toSortRow(item: FamilyHistoryItem): HistorySortRow {
+  return {
+    item,
+    occurredAt: historyOccurredAt(item),
+    sortPoints: item.kind === 'reward' ? rewardHistorySortPoints(item) : missionHistorySortPoints(item),
+  };
+}
+
+async function loadMissionHistoryRows(filters: OverviewFilters): Promise<FamilyMissionHistoryItem[]> {
+  if (!includesMissionHistory(filters)) return [];
 
   const items = await prisma.missionSubmission.findMany({
-    where,
+    where: historyWhere(filters),
     include: {
       user: { select: { id: true, name: true } },
       mission: { select: { title: true, frequency: true, points: true } },
     },
-    orderBy: historyOrderBy(filters.sort),
-    ...(sortByPoints
-      ? {}
-      : {
-          skip: (page - 1) * HISTORY_PAGE_SIZE,
-          take: HISTORY_PAGE_SIZE,
-        }),
   });
-
   const resolvedItems = await resolveAwardedPointsForSubmissions(items);
-  const orderedItems = sortByPoints
-    ? [...resolvedItems].sort((left, right) => compareHistoryByPoints(left, right, filters.sort))
-    : resolvedItems;
-  const pageItems = sortByPoints
-    ? orderedItems.slice((page - 1) * HISTORY_PAGE_SIZE, page * HISTORY_PAGE_SIZE)
-    : orderedItems;
+  return resolvedItems.map(mapMissionHistoryItem);
+}
+
+async function loadRewardHistoryRows(filters: OverviewFilters): Promise<FamilyRewardHistoryItem[]> {
+  if (!includesRewardHistory(filters)) return [];
+
+  const items = await prisma.redemption.findMany({
+    where: redemptionHistoryWhere(filters),
+    include: {
+      user: { select: { id: true, name: true } },
+      reward: { select: { title: true, pointsCost: true } },
+    },
+  });
+  return items.map(mapRewardHistoryItem);
+}
+
+async function countHistoryRows(filters: OverviewFilters): Promise<number> {
+  const [missionCount, rewardCount] = await Promise.all([
+    includesMissionHistory(filters)
+      ? prisma.missionSubmission.count({ where: historyWhere(filters) })
+      : Promise.resolve(0),
+    includesRewardHistory(filters)
+      ? prisma.redemption.count({ where: redemptionHistoryWhere(filters) })
+      : Promise.resolve(0),
+  ]);
+  return missionCount + rewardCount;
+}
+
+async function loadPagedSingleSourceHistory(
+  filters: OverviewFilters,
+  page: number,
+): Promise<FamilyHistoryItem[]> {
+  const skip = (page - 1) * HISTORY_PAGE_SIZE;
+  const sortByPoints = isPointsSort(filters.sort);
+
+  if (includesMissionHistory(filters) && !includesRewardHistory(filters)) {
+    const items = await prisma.missionSubmission.findMany({
+      where: historyWhere(filters),
+      include: {
+        user: { select: { id: true, name: true } },
+        mission: { select: { title: true, frequency: true, points: true } },
+      },
+      orderBy:
+        filters.sort === 'date-asc'
+          ? [{ submittedAt: 'asc' }, { id: 'asc' }]
+          : [{ submittedAt: 'desc' }, { id: 'desc' }],
+      ...(sortByPoints ? {} : { skip, take: HISTORY_PAGE_SIZE }),
+    });
+    const resolvedItems = await resolveAwardedPointsForSubmissions(items);
+    const mapped = resolvedItems.map(mapMissionHistoryItem);
+    if (!sortByPoints) return mapped;
+    return mapped
+      .map(toSortRow)
+      .sort((left, right) => compareHistoryRows(left, right, filters.sort))
+      .slice(skip, skip + HISTORY_PAGE_SIZE)
+      .map((row) => row.item);
+  }
+
+  const items = await prisma.redemption.findMany({
+    where: redemptionHistoryWhere(filters),
+    include: {
+      user: { select: { id: true, name: true } },
+      reward: { select: { title: true, pointsCost: true } },
+    },
+    orderBy:
+      filters.sort === 'date-asc'
+        ? [{ timestamp: 'asc' }, { id: 'asc' }]
+        : [{ timestamp: 'desc' }, { id: 'desc' }],
+    ...(sortByPoints ? {} : { skip, take: HISTORY_PAGE_SIZE }),
+  });
+  const mapped = items.map(mapRewardHistoryItem);
+  if (!sortByPoints) return mapped;
+  return mapped
+    .map(toSortRow)
+    .sort((left, right) => compareHistoryRows(left, right, filters.sort))
+    .slice(skip, skip + HISTORY_PAGE_SIZE)
+    .map((row) => row.item);
+}
+
+export async function loadFamilyHistory(filters: OverviewFilters): Promise<FamilyHistoryResult> {
+  const total = await countHistoryRows(filters);
+  const totalPages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
+  const page = Math.min(filters.page, totalPages);
+  const skip = (page - 1) * HISTORY_PAGE_SIZE;
+  const combinedSources = includesMissionHistory(filters) && includesRewardHistory(filters);
+
+  let pageItems: FamilyHistoryItem[];
+  if (!combinedSources) {
+    pageItems = await loadPagedSingleSourceHistory(filters, page);
+  } else {
+    const [missions, rewards] = await Promise.all([
+      loadMissionHistoryRows(filters),
+      loadRewardHistoryRows(filters),
+    ]);
+    pageItems = [...missions, ...rewards]
+      .map(toSortRow)
+      .sort((left, right) => compareHistoryRows(left, right, filters.sort))
+      .slice(skip, skip + HISTORY_PAGE_SIZE)
+      .map((row) => row.item);
+  }
 
   return {
-    items: pageItems.map(mapHistoryItem),
+    items: pageItems,
     total,
     page,
     pageSize: HISTORY_PAGE_SIZE,

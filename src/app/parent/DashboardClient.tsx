@@ -17,6 +17,7 @@ import BalanceHero from '@/components/BalanceHero';
 import CategoryBadge from '@/components/CategoryBadge';
 import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
 type Tag = { id: string; name: string; type: string };
@@ -87,6 +88,7 @@ export default function DashboardClient({
   storeRewards: Reward[];
 }) {
   const { dict, t, getErrorMessage, formatDateTime, formatDate, translateReason } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
   const [tab, setTab] = useState<'mine' | 'admin'>('mine');
   const [selectedMember, setSelectedMember] = useState<User | null>(null);
   const [amount, setAmount] = useState<number>(0);
@@ -127,6 +129,7 @@ export default function DashboardClient({
       setReason('');
       setSelectedTagId('');
       setNewTagName('');
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -137,6 +140,7 @@ export default function DashboardClient({
     setError('');
     try {
       await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED');
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -146,6 +150,7 @@ export default function DashboardClient({
     setError('');
     try {
       await markRedemptionUsed(id);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -155,6 +160,7 @@ export default function DashboardClient({
     setError('');
     try {
       await undoRedemptionUsed(id);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -165,6 +171,7 @@ export default function DashboardClient({
     setError('');
     try {
       await requestRedemption(rewardId);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -177,6 +184,7 @@ export default function DashboardClient({
     try {
       await submitMission(missionId, missionNotes[missionId]);
       setMissionNotes((current) => ({ ...current, [missionId]: '' }));
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }

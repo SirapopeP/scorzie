@@ -2,8 +2,8 @@ import { getLocalDateKey, isValidDateKey, isValidMonthKey as isCalendarMonthKey 
 
 export const HISTORY_PAGE_SIZE = 10;
 
-export const HISTORY_STATUSES = ['ALL', 'APPROVED', 'PENDING', 'REJECTED'] as const;
-export const HISTORY_MISSION_TYPES = ['ALL', 'DAILY', 'ONE_TIME'] as const;
+export const HISTORY_STATUSES = ['ALL', 'APPROVED', 'PENDING', 'REJECTED', 'USED'] as const;
+export const HISTORY_MISSION_TYPES = ['ALL', 'DAILY', 'ONE_TIME', 'REWARD'] as const;
 export const HISTORY_SORTS = ['date-desc', 'date-asc', 'points-desc', 'points-asc'] as const;
 
 export type HistoryStatusFilter = (typeof HISTORY_STATUSES)[number];
@@ -43,6 +43,8 @@ export type OverviewMember = {
 export type DayMemberSummary = {
   userId: string;
   pointsEarned: number;
+  pointsSpent: number;
+  redemptionsCount: number;
   oneTimeCompleted: number;
   dailyCompleted: number;
   dailyTotal: number;
@@ -57,6 +59,7 @@ export type CalendarDay = {
 export type DailyTrendPoint = {
   dateKey: string;
   pointsByUser: Record<string, number>;
+  spentByUser: Record<string, number>;
   completedByUser: Record<string, number>;
 };
 
@@ -68,7 +71,8 @@ export type FamilyOverviewData = {
   dailyTrend: DailyTrendPoint[];
 };
 
-export type FamilyHistoryItem = {
+export type FamilyMissionHistoryItem = {
+  kind: 'mission';
   id: string;
   status: string;
   submittedAt: Date;
@@ -78,6 +82,21 @@ export type FamilyHistoryItem = {
   user: { id: string; name: string };
   mission: { title: string; frequency: string; points: number };
 };
+
+export type FamilyRewardHistoryItem = {
+  kind: 'reward';
+  id: string;
+  status: string;
+  displayStatus: string;
+  timestamp: Date;
+  usedAt: Date | null;
+  pointsCost: number;
+  refunded: boolean;
+  user: { id: string; name: string };
+  reward: { title: string };
+};
+
+export type FamilyHistoryItem = FamilyMissionHistoryItem | FamilyRewardHistoryItem;
 
 export type FamilyHistoryResult = {
   items: FamilyHistoryItem[];
@@ -139,4 +158,20 @@ export function shiftMonthKey(monthKey: string, delta: number): string {
 
 export function isValidMonthKey(value: string): boolean {
   return isCalendarMonthKey(value);
+}
+
+export function redemptionDisplayStatus(status: string, usedAt: Date | null): string {
+  if (status === 'APPROVED' && usedAt) return 'USED';
+  return status;
+}
+
+export function redemptionPointsCost(redemption: {
+  pointsCost: number | null;
+  reward: { pointsCost: number };
+}): number {
+  return redemption.pointsCost ?? redemption.reward.pointsCost;
+}
+
+export function isSpentRedemptionStatus(status: string): boolean {
+  return status !== 'REJECTED';
 }

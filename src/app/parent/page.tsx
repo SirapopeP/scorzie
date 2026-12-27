@@ -11,6 +11,8 @@ import {
 import DashboardClient from './DashboardClient';
 import { redirect } from 'next/navigation';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ParentDashboard() {
   const session = await getSession();
   if (!session || session.role !== 'PARENT') redirect('/');
