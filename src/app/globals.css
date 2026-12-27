@@ -453,6 +453,10 @@ body {
   box-shadow: var(--shadow-md);
 }
 
+.app-header-desktop {
+  flex-wrap: nowrap;
+}
+
 .app-header-mobile,
 .app-bottom-nav {
   display: none;
@@ -628,6 +632,12 @@ body {
   .app-header-mobile,
   .app-bottom-nav {
     display: flex;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1199px) {
+  .app-header-desktop {
+    flex-wrap: wrap;
   }
 }
 
