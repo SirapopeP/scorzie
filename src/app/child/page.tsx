@@ -1,5 +1,5 @@
 import { getSession } from '@/lib/auth-actions';
-import { getRewards, getTransactions, getRedemptions, getMyMissions, getPendingMissionSubmissions } from '@/lib/actions';
+import { getRewards, getTransactions, getRedemptions, getMyMissions, getPendingMissionSubmissions, getRewardCategories } from '@/lib/actions';
 import ChildDashboardClient from './DashboardClient';
 import { redirect } from 'next/navigation';
 
@@ -15,6 +15,7 @@ export default async function ChildDashboard() {
   const redemptions = await getRedemptions(session.id);
   const missionData = await getMyMissions();
   const pendingMissions = await getPendingMissionSubmissions();
+  const rewardCategories = await getRewardCategories();
 
   return (
     <ChildDashboardClient
@@ -25,6 +26,7 @@ export default async function ChildDashboard() {
       missions={missionData.missions}
       missionHistory={missionData.history}
       pendingMissions={pendingMissions}
+      rewardCategories={rewardCategories}
     />
   );
 }

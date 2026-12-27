@@ -9,6 +9,9 @@ import {
   updateMission,
   updateOwnMission,
 } from '@/lib/actions';
+import type { CategoryOption } from '@/lib/category-types';
+import CategoryBadge from '@/components/CategoryBadge';
+import CategorySelect from '@/components/CategorySelect';
 
 type FamilyMember = { id: string; name: string; role: string };
 type Mission = {
@@ -20,8 +23,10 @@ type Mission = {
   isActive: boolean;
   assignedUserId: string | null;
   createdById: string | null;
+  categoryId: string | null;
   assignedUser?: { name: string } | null;
   createdBy?: { name: string } | null;
+  category?: { id: string; name: string; defaultPoints?: number } | null;
   round?: number;
   canReopen?: boolean;
 };
@@ -32,6 +37,7 @@ type MissionForm = {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId: string;
+  categoryId: string;
   isActive: boolean;
 };
 
@@ -46,6 +52,7 @@ const emptyForm: MissionForm = {
   points: 10,
   frequency: 'DAILY',
   assignedUserId: '',
+  categoryId: '',
   isActive: true,
 };
 
@@ -56,20 +63,39 @@ function missionToForm(mission: Mission): MissionForm {
     points: mission.points,
     frequency: mission.frequency === 'ONE_TIME' ? 'ONE_TIME' : 'DAILY',
     assignedUserId: mission.assignedUserId ?? '',
+    categoryId: mission.categoryId ?? '',
     isActive: mission.isActive,
   };
+}
+
+function categoriesForForm(categories: CategoryOption[], mission?: Mission | null) {
+  if (!mission?.category) return categories;
+  if (categories.some((category) => category.id === mission.category?.id)) return categories;
+  return [
+    ...categories,
+    {
+      id: mission.category.id,
+      name: mission.category.name,
+      defaultPoints: mission.category.defaultPoints ?? mission.points,
+      isActive: false,
+    },
+  ];
 }
 
 function MissionFields({
   form,
   setForm,
   assignOptions,
+  categories,
+  categorySelectId,
   includeActiveStatus = false,
   onDirty,
 }: {
   form: MissionForm;
   setForm: (form: MissionForm) => void;
   assignOptions: FamilyMember[];
+  categories: CategoryOption[];
+  categorySelectId: string;
   includeActiveStatus?: boolean;
   onDirty?: () => void;
 }) {
@@ -77,6 +103,17 @@ function MissionFields({
     onDirty?.();
     setForm(next);
   };
+  const selectedCategory = categories.find((category) => category.id === form.categoryId) ?? null;
+
+  const handleCategoryChange = (categoryId: string) => {
+    const category = categories.find((item) => item.id === categoryId);
+    updateForm({
+      ...form,
+      categoryId,
+      points: category ? category.defaultPoints : form.points,
+    });
+  };
+
   return (
     <>
       <div>
@@ -98,6 +135,12 @@ function MissionFields({
           placeholder="Extra details for the family"
         />
       </div>
+      <CategorySelect
+        id={categorySelectId}
+        categories={categories}
+        value={form.categoryId}
+        onChange={handleCategoryChange}
+      />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
         <div>
           <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points</label>
@@ -110,6 +153,11 @@ function MissionFields({
             value={form.points || ''}
             onChange={(e) => updateForm({ ...form, points: Number(e.target.value) })}
           />
+          {selectedCategory && (
+            <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
+              Default: {selectedCategory.defaultPoints} pts — you can adjust
+            </p>
+          )}
         </div>
         <div>
           <label style={{ display: 'block', marginBottom: '0.5rem' }}>Frequency</label>
@@ -158,12 +206,14 @@ function MissionFields({
 export default function MissionsManager({
   missions,
   assignableMembers,
+  categories,
   currentUserId,
   canModerateAll = false,
   heading = 'Manage Missions',
 }: {
   missions: Mission[];
   assignableMembers: FamilyMember[];
+  categories: CategoryOption[];
   currentUserId: string;
   canModerateAll?: boolean;
   heading?: string;
@@ -180,6 +230,7 @@ export default function MissionsManager({
     if (editingMission?.createdById) return member.id !== editingMission.createdById;
     return member.id !== currentUserId;
   });
+  const editCategories = categoriesForForm(categories, editingMission);
 
   const resetEdit = () => {
     setEditForm(emptyForm);
@@ -197,6 +248,7 @@ export default function MissionsManager({
         points: createForm.points,
         frequency: createForm.frequency,
         assignedUserId: createForm.assignedUserId || null,
+        categoryId: createForm.categoryId || null,
       });
       setCreateForm(emptyForm);
     } catch (err) {
@@ -218,6 +270,7 @@ export default function MissionsManager({
         points: editForm.points,
         frequency: editForm.frequency,
         assignedUserId: editForm.assignedUserId || null,
+        categoryId: editForm.categoryId || null,
       });
       resetEdit();
     } catch (err) {
@@ -239,6 +292,7 @@ export default function MissionsManager({
         points: editForm.points,
         frequency: editForm.frequency,
         assignedUserId: editForm.assignedUserId || null,
+        categoryId: editForm.categoryId || null,
         isActive: editForm.isActive,
       });
       resetEdit();
@@ -276,6 +330,8 @@ export default function MissionsManager({
             form={isCreatorEditing ? editForm : createForm}
             setForm={isCreatorEditing ? setEditForm : setCreateForm}
             assignOptions={isCreatorEditing ? editAssignOptions : createAssignOptions}
+            categories={isCreatorEditing ? editCategories : categories}
+            categorySelectId={isCreatorEditing ? 'edit-mission-category' : 'create-mission-category'}
             onDirty={() => setError('')}
           />
           <div style={{ display: 'flex', gap: '1rem' }}>
@@ -314,6 +370,7 @@ export default function MissionsManager({
                 <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
                   {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
                 </span>
+                <CategoryBadge name={mission.category?.name} />
                 {!mission.isActive && (
                   <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
                     Inactive
@@ -402,6 +459,8 @@ export default function MissionsManager({
                 form={editForm}
                 setForm={setEditForm}
                 assignOptions={editAssignOptions}
+                categories={editCategories}
+                categorySelectId="parent-edit-mission-category"
                 includeActiveStatus
                 onDirty={() => setError('')}
               />

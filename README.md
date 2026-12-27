@@ -31,7 +31,7 @@ Development uses a built-in `SESSION_SECRET` fallback when the variable is unset
 
 ## Docker / Railway
 
-The production image stores SQLite on the `/app/data` volume and runs Prisma migrations automatically on startup.
+The production image stores SQLite on the `/app/data` volume, runs Prisma migrations automatically on startup, and seeds default mission and reward categories if they are missing.
 
 ```bash
 docker compose up -d --build

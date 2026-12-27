@@ -28,6 +28,7 @@ export async function getSyncVersion(): Promise<string> {
     activeRewards,
     proposedRewards,
     tags,
+    categories,
   ] = await Promise.all([
     prisma.user.findMany({
       orderBy: { id: 'asc' },
@@ -40,10 +41,19 @@ export async function getSyncVersion(): Promise<string> {
         colorMode: true,
       },
     }),
-    prisma.mission.aggregate({
-      _count: { _all: true },
-      _max: { updatedAt: true, createdAt: true, reopenedAt: true },
-      _sum: { round: true, points: true },
+    prisma.mission.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        updatedAt: true,
+        createdAt: true,
+        reopenedAt: true,
+        round: true,
+        points: true,
+        categoryId: true,
+        isActive: true,
+        isArchived: true,
+      },
     }),
     prisma.missionSubmission.aggregate({
       _count: { _all: true },
@@ -78,6 +88,7 @@ export async function getSyncVersion(): Promise<string> {
         pointsCost: true,
         isActive: true,
         proposedById: true,
+        categoryId: true,
       },
     }),
     prisma.reward.count({ where: { isActive: true } }),
@@ -86,18 +97,29 @@ export async function getSyncVersion(): Promise<string> {
       orderBy: { id: 'asc' },
       select: { id: true, name: true, type: true },
     }),
+    prisma.category.findMany({
+      orderBy: { id: 'asc' },
+      select: {
+        id: true,
+        slug: true,
+        type: true,
+        name: true,
+        defaultPoints: true,
+        sortOrder: true,
+        isActive: true,
+        updatedAt: true,
+      },
+    }),
   ]);
 
   const payload = {
     users,
-    missions: {
-      count: missions._count._all,
-      updatedAt: toMillis(missions._max.updatedAt),
-      createdAt: toMillis(missions._max.createdAt),
-      reopenedAt: toMillis(missions._max.reopenedAt),
-      roundSum: missions._sum.round ?? 0,
-      pointsSum: missions._sum.points ?? 0,
-    },
+    missions: missions.map((mission) => ({
+      ...mission,
+      updatedAt: toMillis(mission.updatedAt),
+      createdAt: toMillis(mission.createdAt),
+      reopenedAt: toMillis(mission.reopenedAt),
+    })),
     submissions: {
       count: submissions._count._all,
       submittedAt: toMillis(submissions._max.submittedAt),
@@ -124,6 +146,10 @@ export async function getSyncVersion(): Promise<string> {
       proposed: proposedRewards,
     },
     tags,
+    categories: categories.map((category) => ({
+      ...category,
+      updatedAt: toMillis(category.updatedAt),
+    })),
   };
 
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);

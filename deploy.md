@@ -20,7 +20,8 @@ The container will:
 
 1. Create `/app/data` if needed
 2. Apply Prisma migrations to the SQLite file
-3. Start the Next.js standalone server
+3. Seed default mission and reward categories without overwriting existing rows
+4. Start the Next.js standalone server
 
 The compose file mounts `./data` to `/app/data` so the database survives container rebuilds.
 

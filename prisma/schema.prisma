@@ -47,6 +47,23 @@ model Transaction {
   timestamp   DateTime @default(now())
 }
 
+model Category {
+  id            String   @id @default(cuid())
+  slug          String   @unique
+  type          String // 'MISSION' or 'REWARD'
+  name          String
+  defaultPoints Int
+  sortOrder     Int      @default(0)
+  isActive      Boolean  @default(true)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  missions Mission[]
+  rewards  Reward[]
+
+  @@index([type, isActive, sortOrder])
+}
+
 model Reward {
   id           String       @id @default(uuid())
   title        String
@@ -55,6 +72,8 @@ model Reward {
   isActive     Boolean      @default(true)
   proposedBy   User?        @relation("RewardProposedBy", fields: [proposedById], references: [id])
   proposedById String?
+  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId   String?
   redemptions  Redemption[]
 }
 
@@ -86,6 +105,8 @@ model Mission {
   assignedUserId String?
   createdBy      User?    @relation("MissionCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
   createdById    String?
+  category       Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId     String?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
   round          Int      @default(1)

@@ -7,8 +7,17 @@ import DashboardMissions, { type DashboardMissionCard } from '@/components/Dashb
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
+import CategoryBadge from '@/components/CategoryBadge';
+import CategorySelect from '@/components/CategorySelect';
+import type { CategoryOption } from '@/lib/category-types';
 
-type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
+type Reward = {
+  id: string;
+  title: string;
+  pointsCost: number;
+  isActive: boolean;
+  category?: { name: string } | null;
+};
 type Transaction = {
   id: string;
   amount: number;
@@ -51,6 +60,7 @@ export default function ChildDashboardClient({
   missions,
   missionHistory,
   pendingMissions,
+  rewardCategories,
 }: {
   pointsBalance: number;
   rewards: Reward[];
@@ -59,12 +69,16 @@ export default function ChildDashboardClient({
   missions: MissionCard[];
   missionHistory: MissionHistory[];
   pendingMissions: PendingMission[];
+  rewardCategories: CategoryOption[];
 }) {
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [proposeTitle, setProposeTitle] = useState('');
   const [proposeCost, setProposeCost] = useState<number>(10);
+  const [proposeCategoryId, setProposeCategoryId] = useState('');
   const [proposing, setProposing] = useState(false);
+  const selectedProposeCategory =
+    rewardCategories.find((category) => category.id === proposeCategoryId) ?? null;
   const [missionNotes, setMissionNotes] = useState<Record<string, string>>({});
   const [submittingMissionId, setSubmittingMissionId] = useState<string | null>(null);
 
@@ -85,9 +99,14 @@ export default function ChildDashboardClient({
     setProposing(true);
     setError('');
     try {
-      await proposeReward({ title: proposeTitle, pointsCost: proposeCost });
+      await proposeReward({
+        title: proposeTitle,
+        pointsCost: proposeCost,
+        categoryId: proposeCategoryId || null,
+      });
       setProposeTitle('');
       setProposeCost(10);
+      setProposeCategoryId('');
       alert('Reward proposed! A parent will review it soon.');
     } catch (err) {
       setError(getErrorMessage(err));
@@ -171,6 +190,9 @@ export default function ChildDashboardClient({
             {rewards.map((reward) => (
               <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column' }}>
                 <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>{reward.title}</h3>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <CategoryBadge name={reward.category?.name} />
+                </div>
                 <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} pts</div>
                 <button
                   className="btn btn-secondary"
@@ -187,16 +209,31 @@ export default function ChildDashboardClient({
           <div className="glass-panel" style={{ padding: '2rem' }}>
             <h3 style={{ marginBottom: '1rem' }}>Want something else?</h3>
             <p className="text-muted" style={{ marginBottom: '1.5rem' }}>Propose a new reward to your parents!</p>
-            <form onSubmit={handlePropose} style={{ display: 'flex', gap: '1rem', alignItems: 'flex-end', flexWrap: 'wrap' }}>
-              <div style={{ flex: 2, minWidth: '180px' }}>
+            <form onSubmit={handlePropose} style={{ display: 'grid', gap: '1rem' }}>
+              <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reward Name</label>
                 <input required type="text" className="input-field" value={proposeTitle} onChange={(e) => setProposeTitle(e.target.value)} placeholder="e.g. New Toy" />
               </div>
-              <div style={{ flex: 1, minWidth: '120px' }}>
+              <CategorySelect
+                id="propose-reward-category"
+                categories={rewardCategories}
+                value={proposeCategoryId}
+                onChange={(categoryId) => {
+                  const category = rewardCategories.find((item) => item.id === categoryId);
+                  setProposeCategoryId(categoryId);
+                  if (category) setProposeCost(category.defaultPoints);
+                }}
+              />
+              <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points Cost</label>
                 <input required type="number" min="1" className="input-field" value={proposeCost || ''} onChange={(e) => setProposeCost(Number(e.target.value))} />
+                {selectedProposeCategory && (
+                  <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
+                    Default: {selectedProposeCategory.defaultPoints} pts — you can adjust
+                  </p>
+                )}
               </div>
-              <button type="submit" className="btn btn-primary" disabled={proposing}>
+              <button type="submit" className="btn btn-primary" disabled={proposing} style={{ justifySelf: 'start' }}>
                 {proposing ? 'Sending...' : 'Propose'}
               </button>
             </form>

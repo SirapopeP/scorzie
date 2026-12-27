@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import StatusBadge from './StatusBadge';
+import CategoryBadge from './CategoryBadge';
 
 export type DashboardMissionCard = {
   id: string;
@@ -12,6 +13,7 @@ export type DashboardMissionCard = {
   status: 'AVAILABLE' | 'PENDING' | 'COMPLETED';
   completedAt?: Date | string | null;
   createdBy?: { name: string } | null;
+  category?: { name: string } | null;
 };
 
 const COMPLETED_PREVIEW_COUNT = 2;
@@ -66,6 +68,7 @@ export default function DashboardMissions({
                 <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
                   {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
                 </span>
+                <CategoryBadge name={mission.category?.name} />
               </div>
               {!compact && mission.description && (
                 <p className="text-muted" style={{ margin: '0.4rem 0 0' }}>

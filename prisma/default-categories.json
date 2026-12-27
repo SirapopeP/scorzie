@@ -1,0 +1,93 @@
+[
+  {
+    "slug": "mission-daily-routine",
+    "type": "MISSION",
+    "name": "Daily Routine",
+    "defaultPoints": 10,
+    "sortOrder": 10
+  },
+  {
+    "slug": "mission-study-practice",
+    "type": "MISSION",
+    "name": "Study & Practice",
+    "defaultPoints": 15,
+    "sortOrder": 20
+  },
+  {
+    "slug": "mission-health-sport",
+    "type": "MISSION",
+    "name": "Health & Sport",
+    "defaultPoints": 15,
+    "sortOrder": 30
+  },
+  {
+    "slug": "mission-cleaning",
+    "type": "MISSION",
+    "name": "Cleaning",
+    "defaultPoints": 20,
+    "sortOrder": 40
+  },
+  {
+    "slug": "mission-family-help",
+    "type": "MISSION",
+    "name": "Family Help",
+    "defaultPoints": 25,
+    "sortOrder": 50
+  },
+  {
+    "slug": "mission-special-challenge",
+    "type": "MISSION",
+    "name": "Special Challenge",
+    "defaultPoints": 50,
+    "sortOrder": 60
+  },
+  {
+    "slug": "mission-other",
+    "type": "MISSION",
+    "name": "Other",
+    "defaultPoints": 10,
+    "sortOrder": 70
+  },
+  {
+    "slug": "reward-snack",
+    "type": "REWARD",
+    "name": "Snack",
+    "defaultPoints": 35,
+    "sortOrder": 10
+  },
+  {
+    "slug": "reward-screen-gaming",
+    "type": "REWARD",
+    "name": "Screen & Gaming",
+    "defaultPoints": 40,
+    "sortOrder": 20
+  },
+  {
+    "slug": "reward-privilege",
+    "type": "REWARD",
+    "name": "Privilege",
+    "defaultPoints": 50,
+    "sortOrder": 30
+  },
+  {
+    "slug": "reward-small-treat",
+    "type": "REWARD",
+    "name": "Small Treat",
+    "defaultPoints": 100,
+    "sortOrder": 40
+  },
+  {
+    "slug": "reward-outing-activity",
+    "type": "REWARD",
+    "name": "Outing & Activity",
+    "defaultPoints": 150,
+    "sortOrder": 50
+  },
+  {
+    "slug": "reward-big-reward",
+    "type": "REWARD",
+    "name": "Big Reward",
+    "defaultPoints": 300,
+    "sortOrder": 60
+  }
+]
