@@ -18,7 +18,7 @@ export default async function Home() {
   const users = needsSetup ? [] : await getLoginProfiles();
 
   return (
-    <main className="container" style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: '1rem' }}>
+    <main className="container login-screen">
       <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
         <ThemePicker />
       </div>
