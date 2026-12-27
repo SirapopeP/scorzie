@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createFamilyMember, deleteFamilyMember, updateFamilyMember } from '@/lib/actions';
+import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 
 type Member = {
@@ -145,10 +146,12 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       </div>
 
       {editing && (
-        <div className="modal-overlay">
-          <div className="modal-content animate-fade-in">
-            <h2>{t(dict.family.updateMember, { name: editing.name })}</h2>
-            <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
+        <Modal labelledBy="edit-member-title">
+          <div className="modal-header">
+            <h2 id="edit-member-title">{t(dict.family.updateMember, { name: editing.name })}</h2>
+          </div>
+          <form className="modal-form" onSubmit={handleUpdate}>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.family.name}</label>
                 <input required className="input-field" value={editName} onChange={(e) => setEditName(e.target.value)} />
@@ -172,15 +175,15 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                   {dict.family.removeChildPin}
                 </label>
               )}
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setEditing(null)}>{dict.common.cancel}</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? dict.common.saving : dict.common.save}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setEditing(null)}>{dict.common.cancel}</button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.common.save}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

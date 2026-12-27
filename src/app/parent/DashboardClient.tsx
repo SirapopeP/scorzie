@@ -15,6 +15,7 @@ import MissionHistoryList, { type MissionHistoryItem } from '@/components/Missio
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
 import CategoryBadge from '@/components/CategoryBadge';
+import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
@@ -454,14 +455,16 @@ export default function DashboardClient({
       )}
 
       {selectedMember && (
-        <div className="modal-overlay">
-          <div className="modal-content animate-fade-in">
-            <h2>
+        <Modal labelledBy="points-dialog-title">
+          <div className="modal-header">
+            <h2 id="points-dialog-title">
               {actionType === 'ADD'
                 ? t(dict.dashboard.givePointsTo, { name: selectedMember.name })
                 : t(dict.dashboard.deductPointsFrom, { name: selectedMember.name })}
             </h2>
-            <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
+          </div>
+          <form className="modal-form" onSubmit={handlePointsSubmit}>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.amount}</label>
                 <input
@@ -496,16 +499,15 @@ export default function DashboardClient({
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.additionalNotesOptional}</label>
                 <input type="text" className="input-field" placeholder={dict.dashboard.extraDetailsPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
-
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>{dict.common.cancel}</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? dict.common.saving : dict.common.save}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>{dict.common.cancel}</button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.common.save}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

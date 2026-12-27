@@ -198,7 +198,7 @@ export const th: Dictionary = {
     deleteConfirm: 'ลบหรือเก็บภารกิจนี้ไว้ในคลัง?',
     category: 'หมวดหมู่ (ประเภท)',
     noCategory: 'ไม่ระบุหมวดหมู่',
-    defaultPointsHint: 'ค่าแนะนำ: {points} pts — ปรับแก้ได้',
+    defaultPointsHint: 'ค่าแนะนำ: {points} คะแนน — ปรับแก้ได้',
   },
   rewards: {
     manageTitle: 'จัดการรางวัล',
