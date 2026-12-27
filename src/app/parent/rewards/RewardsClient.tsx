@@ -5,6 +5,7 @@ import { createReward, toggleRewardActive, deleteReward, updateReward } from '@/
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 
 type Reward = {
@@ -243,15 +244,17 @@ export default function RewardsClient({
       </div>
 
       {editingReward && (
-        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-reward-title">
-          <div className="modal-content animate-fade-in" style={{ maxWidth: '560px' }}>
+        <Modal labelledBy="edit-reward-title" maxWidth="560px">
+          <div className="modal-header">
             <h2 id="edit-reward-title">{dict.rewards.editReward}</h2>
             {error && (
               <div className="error-banner" style={{ marginTop: '1rem' }}>
                 {error}
               </div>
             )}
-            <form onSubmit={handleEdit} style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}>
+          </div>
+          <form className="modal-form" onSubmit={handleEdit}>
+            <div className="modal-body" style={{ display: 'grid', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.rewardTitle}</label>
                 <input required type="text" className="input-field" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
@@ -271,25 +274,25 @@ export default function RewardsClient({
                   </p>
                 )}
               </div>
-              <div style={{ display: 'flex', gap: '1rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-outline"
-                  style={{ flex: 1 }}
-                  onClick={() => {
-                    setEditingId(null);
-                    setEditForm(emptyForm);
-                  }}
-                >
-                  {dict.common.cancel}
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? dict.common.saving : dict.missions.saveChanges}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ flex: 1 }}
+                onClick={() => {
+                  setEditingId(null);
+                  setEditForm(emptyForm);
+                }}
+              >
+                {dict.common.cancel}
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.missions.saveChanges}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

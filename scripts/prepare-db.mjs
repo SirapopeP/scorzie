@@ -84,3 +84,25 @@ const seedResult = spawnSync(process.execPath, [resolve(scriptDir, 'seed-categor
 if (seedResult.status !== 0) {
   process.exit(seedResult.status ?? 1);
 }
+
+console.log('Backfilling legacy awarded points...');
+const backfillResult = spawnSync(process.execPath, [resolve(scriptDir, 'backfill-awarded-points.mjs')], {
+  stdio: 'inherit',
+  env: process.env,
+});
+if (backfillResult.status !== 0) {
+  process.exit(backfillResult.status ?? 1);
+}
+
+console.log('Backfilling legacy redemption points...');
+const redemptionBackfillResult = spawnSync(
+  process.execPath,
+  [resolve(scriptDir, 'backfill-redemption-points.mjs')],
+  {
+    stdio: 'inherit',
+    env: process.env,
+  },
+);
+if (redemptionBackfillResult.status !== 0) {
+  process.exit(redemptionBackfillResult.status ?? 1);
+}

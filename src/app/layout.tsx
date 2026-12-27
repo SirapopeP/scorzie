@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
 import { getSession } from "@/lib/auth";
-import { getServerLocale } from "@/lib/i18n/server";
+import { getDictionary, getServerLocale } from "@/lib/i18n/server";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-script";
 import { resolveViewport } from "@/lib/viewport";
 import { ThemeProvider } from "@/components/ThemeProvider";
@@ -10,29 +10,33 @@ import { I18nProvider } from "@/components/I18nProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: "KidRewards - Points & Rewards Management",
-  description: "A fun way to manage points and rewards for your kids.",
-  applicationName: "KidRewards",
-  manifest: "/manifest.webmanifest",
-  appleWebApp: {
-    capable: true,
-    title: "KidRewards",
-    statusBarStyle: "default",
-  },
-  icons: {
-    icon: [
-      { url: "/favicon.ico", sizes: "any" },
-      { url: "/icon.svg", type: "image/svg+xml" },
-      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
-      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
-    ],
-    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
-  },
-  other: {
-    "apple-mobile-web-app-capable": "yes",
-  },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await getServerLocale();
+  const dict = getDictionary(locale);
+  return {
+    title: dict.common.metaTitle,
+    description: dict.common.metaDescription,
+    applicationName: dict.common.appName,
+    manifest: "/manifest.webmanifest",
+    appleWebApp: {
+      capable: true,
+      title: dict.common.appName,
+      statusBarStyle: "default",
+    },
+    icons: {
+      icon: [
+        { url: "/favicon.ico", sizes: "any" },
+        { url: "/icon.svg", type: "image/svg+xml" },
+        { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+        { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+      ],
+      apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
+    },
+    other: {
+      "apple-mobile-web-app-capable": "yes",
+    },
+  };
+}
 
 export async function generateViewport(): Promise<Viewport> {
   const headerStore = await headers();

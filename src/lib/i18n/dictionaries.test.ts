@@ -26,6 +26,16 @@ describe('i18n dictionaries', () => {
     assert.deepEqual(thai, english);
   });
 
+  it('keeps leftover English pts out of Thai copy', () => {
+    for (const leaf of collectDictionaryLeaves(th)) {
+      assert.equal(
+        /\bpts\b/i.test(leaf.value),
+        false,
+        `Thai copy still contains pts at ${leaf.key}: ${leaf.value}`,
+      );
+    }
+  });
+
   it('has no empty translation values', () => {
     for (const [locale, dictionary] of [
       ['en', en],

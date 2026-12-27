@@ -12,6 +12,7 @@ import {
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 
 type FamilyMember = { id: string; name: string; role: string };
@@ -30,6 +31,7 @@ type Mission = {
   category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
   round?: number;
   canReopen?: boolean;
+  frequencyLocked?: boolean;
 };
 
 type MissionForm = {
@@ -86,6 +88,7 @@ function MissionFields({
   categories,
   categorySelectId,
   includeActiveStatus = false,
+  frequencyLocked = false,
   onDirty,
 }: {
   form: MissionForm;
@@ -94,6 +97,7 @@ function MissionFields({
   categories: CategoryOption[];
   categorySelectId: string;
   includeActiveStatus?: boolean;
+  frequencyLocked?: boolean;
   onDirty?: () => void;
 }) {
   const { dict, t } = useI18n();
@@ -162,11 +166,17 @@ function MissionFields({
           <select
             className="input-field"
             value={form.frequency}
+            disabled={frequencyLocked}
             onChange={(e) => updateForm({ ...form, frequency: e.target.value as 'ONE_TIME' | 'DAILY' })}
           >
             <option value="DAILY">{dict.common.daily}</option>
             <option value="ONE_TIME">{dict.common.oneTime}</option>
           </select>
+          {frequencyLocked && (
+            <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
+              {dict.errors.missionFrequencyLocked}
+            </p>
+          )}
         </div>
         <div>
           <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.assignTo}</label>
@@ -332,6 +342,7 @@ export default function MissionsManager({
             assignOptions={isCreatorEditing ? editAssignOptions : createAssignOptions}
             categories={isCreatorEditing ? editCategories : categories}
             categorySelectId={isCreatorEditing ? 'edit-mission-category' : 'create-mission-category'}
+            frequencyLocked={Boolean(isCreatorEditing && editingMission?.frequencyLocked)}
             onDirty={() => setError('')}
           />
           <div style={{ display: 'flex', gap: '1rem' }}>
@@ -445,8 +456,8 @@ export default function MissionsManager({
       </div>
 
       {isParentEditing && editingMission && (
-        <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-mission-title">
-          <div className="modal-content animate-fade-in" style={{ maxWidth: '560px' }}>
+        <Modal labelledBy="edit-mission-title" maxWidth="560px">
+          <div className="modal-header">
             <h2 id="edit-mission-title">{dict.missions.editMission}</h2>
             <p className="text-muted" style={{ marginTop: '0.5rem' }}>
               {dict.missions.editHint}
@@ -456,7 +467,9 @@ export default function MissionsManager({
                 {error}
               </div>
             )}
-            <form onSubmit={handleParentEdit} style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}>
+          </div>
+          <form className="modal-form" onSubmit={handleParentEdit}>
+            <div className="modal-body" style={{ display: 'grid', gap: '1rem' }}>
               <MissionFields
                 form={editForm}
                 setForm={setEditForm}
@@ -464,19 +477,20 @@ export default function MissionsManager({
                 categories={editCategories}
                 categorySelectId="parent-edit-mission-category"
                 includeActiveStatus
+                frequencyLocked={Boolean(editingMission.frequencyLocked)}
                 onDirty={() => setError('')}
               />
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={resetEdit}>
-                  {dict.common.cancel}
-                </button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? dict.common.saving : dict.missions.saveChanges}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={resetEdit}>
+                {dict.common.cancel}
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.missions.saveChanges}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );

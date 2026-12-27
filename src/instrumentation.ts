@@ -3,7 +3,19 @@ export async function register() {
     const { assertAuthConfig } = await import('./lib/session');
     assertAuthConfig();
 
+    const { ensureSqliteReady } = await import('./lib/prisma');
+    await ensureSqliteReady();
+
     const { ensureDefaultCategoriesSeeded } = await import('./lib/seed-categories');
     await ensureDefaultCategoriesSeeded();
+
+    const { ensureLegacyAwardedPointsBackfilled } = await import('./lib/backfill-awarded-points');
+    await ensureLegacyAwardedPointsBackfilled();
+
+    const { ensureLegacyRedemptionPointsBackfilled } = await import('./lib/backfill-redemption-points');
+    await ensureLegacyRedemptionPointsBackfilled();
+
+    const { invalidateSyncVersion } = await import('./lib/sync-version');
+    invalidateSyncVersion();
   }
 }

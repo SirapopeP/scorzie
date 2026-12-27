@@ -15,6 +15,7 @@ import MissionHistoryList, { type MissionHistoryItem } from '@/components/Missio
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
 import CategoryBadge from '@/components/CategoryBadge';
+import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
@@ -26,6 +27,7 @@ type Redemption = {
   usedAt: Date | null;
   usedBy?: { name: string } | null;
   userId?: string;
+  pointsCost?: number | null;
   reward: { title: string; pointsCost: number };
   user: { id?: string; name: string };
 };
@@ -84,7 +86,7 @@ export default function DashboardClient({
   myTransactions: Transaction[];
   storeRewards: Reward[];
 }) {
-  const { dict, t, getErrorMessage, formatDateTime, formatDate } = useI18n();
+  const { dict, t, getErrorMessage, formatDateTime, formatDate, translateReason } = useI18n();
   const [tab, setTab] = useState<'mine' | 'admin'>('mine');
   const [selectedMember, setSelectedMember] = useState<User | null>(null);
   const [amount, setAmount] = useState<number>(0);
@@ -314,7 +316,7 @@ export default function DashboardClient({
                 {myTransactions.slice(0, 10).map((tx) => (
                   <div key={tx.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between' }}>
                     <div>
-                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</div>
+                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || translateReason(tx.reason) || dict.common.manual}</div>
                       {tx.createdBy && (
                         <div className="text-muted" style={{ fontSize: '0.8rem' }}>{t(dict.common.byName, { name: tx.createdBy.name })}</div>
                       )}
@@ -344,7 +346,7 @@ export default function DashboardClient({
                       {t(dict.dashboard.wantsToRedeem, {
                         name: redemption.user.name,
                         title: redemption.reward.title,
-                        points: redemption.reward.pointsCost,
+                        points: redemption.pointsCost ?? redemption.reward.pointsCost,
                       })}
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -433,7 +435,7 @@ export default function DashboardClient({
                     {transactions.filter((tx) => tx.userId === member.id).slice(0, 5).map((tx) => (
                       <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--panel)', borderRadius: '6px' }}>
                         <div>
-                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</span>
+                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || translateReason(tx.reason) || dict.common.manual}</span>
                           <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
                             {formatDate(tx.timestamp)} {tx.createdBy && t(dict.common.byNameShort, { name: tx.createdBy.name })}
                           </div>
@@ -453,17 +455,27 @@ export default function DashboardClient({
       )}
 
       {selectedMember && (
-        <div className="modal-overlay">
-          <div className="modal-content animate-fade-in">
-            <h2>
+        <Modal labelledBy="points-dialog-title">
+          <div className="modal-header">
+            <h2 id="points-dialog-title">
               {actionType === 'ADD'
                 ? t(dict.dashboard.givePointsTo, { name: selectedMember.name })
                 : t(dict.dashboard.deductPointsFrom, { name: selectedMember.name })}
             </h2>
-            <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
+          </div>
+          <form className="modal-form" onSubmit={handlePointsSubmit}>
+            <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.amount}</label>
-                <input type="number" required min="1" className="input-field" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} />
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max={actionType === 'DEDUCT' ? selectedMember.pointsBalance : undefined}
+                  className="input-field"
+                  value={amount || ''}
+                  onChange={(e) => setAmount(Number(e.target.value))}
+                />
               </div>
 
               <div>
@@ -487,16 +499,15 @@ export default function DashboardClient({
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.additionalNotesOptional}</label>
                 <input type="text" className="input-field" placeholder={dict.dashboard.extraDetailsPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
-
-              <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>{dict.common.cancel}</button>
-                <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? dict.common.saving : dict.common.save}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>{dict.common.cancel}</button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.common.save}
+              </button>
+            </div>
+          </form>
+        </Modal>
       )}
     </div>
   );
