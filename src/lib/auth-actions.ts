@@ -10,6 +10,7 @@ import {
   getSession as readSession,
 } from './auth';
 import { DEFAULT_COLOR_MODE, DEFAULT_THEME, isColorMode, isThemeId } from './theme';
+import { invalidateSyncVersion } from './sync-version';
 
 export type LoginProfile = {
   id: string;
@@ -87,6 +88,7 @@ export async function createInitialParent(data: {
     return { error: 'Setup is already complete' };
   }
 
+  invalidateSyncVersion();
   await createSession(parent.id, 'PARENT');
   redirect('/parent');
 }
@@ -141,6 +143,7 @@ export async function setupLegacyParentPin(userId: string, pin: string) {
     return { error: 'This account already has a PIN' };
   }
 
+  invalidateSyncVersion();
   await createSession(user.id, 'PARENT');
   redirect('/parent');
 }

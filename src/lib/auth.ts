@@ -1,6 +1,8 @@
+import { cache } from 'react';
 import { cookies, headers } from 'next/headers';
 import { prisma } from './prisma';
 import { hashPin, isHashedPin } from './pin';
+import { invalidateSyncVersion } from './sync-version';
 import {
   SESSION_COOKIE,
   createSessionToken,
@@ -38,13 +40,19 @@ export async function ensureLegacyPinsHashed(): Promise<void> {
     select: { id: true, pin: true },
   });
 
+  let hashedAny = false;
   for (const user of users) {
     if (user.pin && !isHashedPin(user.pin)) {
       await prisma.user.update({
         where: { id: user.id },
         data: { pin: await hashPin(user.pin) },
       });
+      hashedAny = true;
     }
+  }
+
+  if (hashedAny) {
+    invalidateSyncVersion();
   }
 }
 
@@ -66,20 +74,9 @@ export async function clearSession(): Promise<void> {
   cookieStore.delete('userRole');
 }
 
-export async function getSession(): Promise<SessionUser | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
-  if (!token) {
-    return null;
-  }
-
-  const payload = verifySessionToken(token);
-  if (!payload) {
-    return null;
-  }
-
+const loadSessionUser = cache(async (userId: string, role: SessionRole): Promise<SessionUser | null> => {
   const user = await prisma.user.findUnique({
-    where: { id: payload.uid },
+    where: { id: userId },
     select: {
       id: true,
       name: true,
@@ -94,7 +91,7 @@ export async function getSession(): Promise<SessionUser | null> {
   if (!user || (user.role !== 'PARENT' && user.role !== 'CHILD')) {
     return null;
   }
-  if (user.role !== payload.role) {
+  if (user.role !== role) {
     return null;
   }
 
@@ -107,7 +104,22 @@ export async function getSession(): Promise<SessionUser | null> {
     theme: user.theme,
     colorMode: user.colorMode,
   };
-}
+});
+
+export const getSession = cache(async (): Promise<SessionUser | null> => {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  if (!token) {
+    return null;
+  }
+
+  const payload = verifySessionToken(token);
+  if (!payload) {
+    return null;
+  }
+
+  return loadSessionUser(payload.uid, payload.role);
+});
 
 export async function requireSession(): Promise<SessionUser> {
   const session = await getSession();

@@ -9,6 +9,9 @@ import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
 import { attachAwardedPointsForUser } from './awarded-points-resolve';
 import { namedUserSelect, publicUserSelect } from './public-user';
+import { loadManagedMissions, loadMyMissionBoard } from './mission-queries';
+import { loadScopedRedemptions } from './redemption-queries';
+import { invalidateSyncVersion } from './sync-version';
 import { decrementUserPointsIfEnough, incrementUserPoints } from './points';
 import {
   missionApprovedReason,
@@ -18,6 +21,7 @@ import {
 } from './transaction-reasons';
 
 function revalidateApp() {
+  invalidateSyncVersion();
   revalidatePath('/');
   revalidatePath('/parent');
   revalidatePath('/parent/rewards');
@@ -47,6 +51,7 @@ export async function updateThemePreference(data: { theme: string; colorMode: st
     },
   });
 
+  invalidateSyncVersion();
   revalidatePath('/');
   revalidatePath('/parent');
   revalidatePath('/child');
@@ -226,7 +231,9 @@ export async function createTag(data: { name: string; type: 'EARN' | 'SPEND' }) 
   await requireParent();
   const name = data.name.trim();
   if (!name) throw new Error('Tag name is required');
-  return prisma.tag.create({ data: { name, type: data.type } });
+  const tag = await prisma.tag.create({ data: { name, type: data.type } });
+  invalidateSyncVersion();
+  return tag;
 }
 
 // --- Transactions & Points ---
@@ -567,16 +574,7 @@ export async function undoRedemptionUsed(id: string) {
 export async function getRedemptions(userId?: string) {
   const session = await requireSession();
   const scopedUserId = session.role === 'PARENT' ? userId : session.id;
-
-  return prisma.redemption.findMany({
-    where: scopedUserId ? { userId: scopedUserId } : undefined,
-    include: {
-      reward: true,
-      user: { select: publicUserSelect },
-      usedBy: { select: namedUserSelect },
-    },
-    orderBy: { timestamp: 'desc' },
-  });
+  return loadScopedRedemptions(scopedUserId);
 }
 
 // --- Missions ---
@@ -698,24 +696,12 @@ function canReopenMission(
 
 export async function getMissions() {
   const session = await requireSession();
-  const missions = await prisma.mission.findMany({
-    where: {
-      isArchived: false,
-      ...(session.role === 'PARENT' ? {} : { createdById: session.id }),
-    },
-    include: {
-      assignedUser: { select: publicUserSelect },
-      createdBy: { select: publicUserSelect },
-      category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
-      submissions: { select: { status: true, round: true } },
-    },
-    orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
-  });
+  const missions = await loadManagedMissions(session);
 
-  return missions.map(({ submissions, ...mission }) => ({
+  return missions.map(({ submissions, frequencyLocked, ...mission }) => ({
     ...mission,
     canReopen: canReopenMission(session, { ...mission, submissions }),
-    frequencyLocked: submissions.length > 0,
+    frequencyLocked,
   }));
 }
 
@@ -952,33 +938,11 @@ export async function reviewMissionSubmission(
 export async function getMyMissions() {
   const session = await requireSession();
   const todayKey = getMissionDateKey('DAILY');
-
-  const missions = await prisma.mission.findMany({
-    where: {
-      isActive: true,
-      isArchived: false,
-      createdById: { not: session.id },
-      OR: [{ assignedUserId: null }, { assignedUserId: session.id }],
-    },
-    include: {
-      createdBy: { select: namedUserSelect },
-      assignedUser: { select: namedUserSelect },
-      category: { select: { id: true, slug: true, name: true } },
-    },
-    orderBy: [{ frequency: 'asc' }, { title: 'asc' }],
-  });
-
-  const submissions = await prisma.missionSubmission.findMany({
-    where: { userId: session.id },
-    include: {
-      mission: { select: { title: true, frequency: true, points: true } },
-    },
-    orderBy: { submittedAt: 'desc' },
-  });
+  const { missions, currentSubmissions, history } = await loadMyMissionBoard(session.id);
 
   const missionCards = missions.map((mission) => {
     const dateKey = getMissionDateKey(mission.frequency, new Date(), mission.round);
-    const relevant = submissions.filter(
+    const relevant = currentSubmissions.filter(
       (submission) =>
         submission.missionId === mission.id &&
         submission.round === mission.round &&
@@ -1001,12 +965,10 @@ export async function getMyMissions() {
     };
   });
 
-  const history = await attachAwardedPointsForUser(session.id, submissions.slice(0, 20));
-
   return {
     todayKey,
     missions: missionCards,
-    history,
+    history: await attachAwardedPointsForUser(session.id, history),
   };
 }
 

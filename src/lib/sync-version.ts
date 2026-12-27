@@ -1,6 +1,23 @@
 import { createHash } from 'crypto';
 import { prisma } from './prisma';
 
+const SYNC_VERSION_TTL_MS = 30_000;
+
+type SyncVersionCache = {
+  version: string;
+  expiresAt: number;
+};
+
+type SyncVersionGlobal = {
+  scorzieSyncVersion?: SyncVersionCache | null;
+};
+
+const globalForSyncVersion = globalThis as unknown as SyncVersionGlobal;
+
+export function invalidateSyncVersion(): void {
+  globalForSyncVersion.scorzieSyncVersion = null;
+}
+
 function toMillis(value: Date | null | undefined): number {
   return value ? value.getTime() : 0;
 }
@@ -14,7 +31,7 @@ function statusCounts(
   }, {});
 }
 
-export async function getSyncVersion(): Promise<string> {
+async function computeSyncVersion(): Promise<string> {
   const [
     users,
     missions,
@@ -153,4 +170,18 @@ export async function getSyncVersion(): Promise<string> {
   };
 
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);
+}
+
+export async function getSyncVersion(): Promise<string> {
+  const cached = globalForSyncVersion.scorzieSyncVersion;
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.version;
+  }
+
+  const version = await computeSyncVersion();
+  globalForSyncVersion.scorzieSyncVersion = {
+    version,
+    expiresAt: Date.now() + SYNC_VERSION_TTL_MS,
+  };
+  return version;
 }
