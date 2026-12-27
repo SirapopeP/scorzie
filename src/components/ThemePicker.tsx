@@ -10,7 +10,7 @@ const MODE_LABELS: Record<ColorMode, string> = {
   SYSTEM: 'System',
 };
 
-export default function ThemePicker() {
+export default function ThemePicker({ embedded = false }: { embedded?: boolean }) {
   const { theme, colorMode, setTheme, setColorMode } = useTheme();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -22,16 +22,26 @@ export default function ThemePicker() {
         setOpen(false);
       }
     };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        setOpen(false);
+      }
+    };
     document.addEventListener('mousedown', onPointerDown);
-    return () => document.removeEventListener('mousedown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
   }, [open]);
 
   return (
-    <div className="theme-picker" ref={rootRef}>
+    <div className={`theme-picker${embedded ? ' theme-picker-embedded' : ''}`} ref={rootRef}>
       <button
         type="button"
         className="btn btn-outline"
-        style={{ padding: '0.5rem 1rem' }}
+        style={{ padding: embedded ? '0.55rem 0.9rem' : '0.5rem 1rem' }}
         aria-expanded={open}
         aria-haspopup="dialog"
         onClick={() => setOpen((current) => !current)}

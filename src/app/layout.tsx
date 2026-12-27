@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import Script from "next/script";
 import { getSession } from "@/lib/auth";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-script";
@@ -8,6 +8,12 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "KidRewards - Points & Rewards Management",
   description: "A fun way to manage points and rewards for your kids.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
 };
 
 export default async function RootLayout({

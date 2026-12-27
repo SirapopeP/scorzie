@@ -1,8 +1,6 @@
-import { getSession, logoutUser } from '@/lib/auth-actions';
+import { getSession } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
-import Link from 'next/link';
-import ThemePicker from '@/components/ThemePicker';
-import SmartPolling from '@/components/SmartPolling';
+import AppShell from '@/components/AppShell';
 
 export default async function ChildLayout({
   children,
@@ -16,28 +14,8 @@ export default async function ChildLayout({
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-      <SmartPolling />
-      <header className="app-header">
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <h2 style={{ color: 'var(--secondary)', margin: 0 }}>🌟 My Rewards</h2>
-          <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
-            <Link href="/child" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Dashboard</Link>
-            <Link href="/child/missions" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Create Missions</Link>
-            <Link href="/overview" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Overview</Link>
-          </nav>
-        </div>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
-          <span>Hi, <strong>{session.name}</strong></span>
-          <ThemePicker />
-          <form action={logoutUser}>
-            <button type="submit" className="btn btn-outline" style={{ padding: '0.5rem 1rem' }}>Logout</button>
-          </form>
-        </div>
-      </header>
-      <main className="container" style={{ flex: 1 }}>
-        {children}
-      </main>
-    </div>
+    <AppShell role="CHILD" name={session.name} pointsBalance={session.pointsBalance}>
+      {children}
+    </AppShell>
   );
 }
