@@ -3,6 +3,8 @@ import type { Dictionary } from './en';
 export const th: Dictionary = {
   common: {
     appName: 'KidRewards',
+    metaTitle: 'KidRewards - จัดการคะแนนและรางวัล',
+    metaDescription: 'แอปสนุก ๆ สำหรับจัดการคะแนนและรางวัลของลูก',
     childBrand: '🌟 รางวัลของฉัน',
     pts: 'คะแนน',
     points: 'คะแนน',
@@ -128,6 +130,9 @@ export const th: Dictionary = {
     recentHistory: 'ประวัติล่าสุด',
     requests: 'คำขอ',
     pointsHeading: 'คะแนน',
+    reasonMissionApproved: 'อนุมัติภารกิจ: {title}',
+    reasonRewardRequested: 'ขอแลกรางวัล: {title}',
+    reasonRewardRefund: 'คืนคะแนนจากรางวัลที่ถูกปฏิเสธ: {title}',
     pendingMissionApprovals: 'ภารกิจที่รออนุมัติ',
     submittedMission: '{name} ส่งงาน {title} เพื่อรับ {points} คะแนน',
     notePrefix: 'บันทึก: {note}',
@@ -357,6 +362,8 @@ export const th: Dictionary = {
     missionAlreadyWaiting: 'ภารกิจนี้กำลังรออนุมัติอยู่แล้ว',
     missionAlreadyCompletedToday: 'ภารกิจนี้ทำเสร็จแล้ววันนี้',
     missionAlreadyCompleted: 'ภารกิจนี้ทำเสร็จแล้ว',
+    missionFrequencyLocked: 'เปลี่ยนความถี่ของภารกิจไม่ได้หลังจากมีคนส่งงานแล้ว',
+    rewardHasHistory: 'รางวัลนี้มีประวัติการแลก จึงลบไม่ได้',
     categoryNotFound: 'ไม่พบหมวดหมู่นี้',
     categoryMustBeMission: 'ต้องเลือกหมวดหมู่ของภารกิจ',
     categoryMustBeReward: 'ต้องเลือกหมวดหมู่ของรางวัล',

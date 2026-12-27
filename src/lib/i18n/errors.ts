@@ -56,6 +56,8 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'This mission is already waiting for approval': 'missionAlreadyWaiting',
   'This mission is already completed today': 'missionAlreadyCompletedToday',
   'This mission is already completed': 'missionAlreadyCompleted',
+  'Mission frequency cannot be changed after submissions exist': 'missionFrequencyLocked',
+  'This reward has history and cannot be deleted': 'rewardHasHistory',
   'Category not found': 'categoryNotFound',
   'Category must be a mission category': 'categoryMustBeMission',
   'Category must be a reward category': 'categoryMustBeReward',

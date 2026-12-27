@@ -1,6 +1,8 @@
 export const en = {
   common: {
     appName: 'KidRewards',
+    metaTitle: 'KidRewards - Points & Rewards Management',
+    metaDescription: 'A fun way to manage points and rewards for your kids.',
     childBrand: '🌟 My Rewards',
     pts: 'pts',
     points: 'points',
@@ -126,6 +128,9 @@ export const en = {
     recentHistory: 'Recent History',
     requests: 'Requests',
     pointsHeading: 'Points',
+    reasonMissionApproved: 'Mission approved: {title}',
+    reasonRewardRequested: 'Requested reward: {title}',
+    reasonRewardRefund: 'Refund for rejected reward: {title}',
     pendingMissionApprovals: 'Pending Mission Approvals',
     submittedMission: '{name} submitted {title} for {points} points.',
     notePrefix: 'Note: {note}',
@@ -356,6 +361,8 @@ export const en = {
     missionAlreadyWaiting: 'This mission is already waiting for approval',
     missionAlreadyCompletedToday: 'This mission is already completed today',
     missionAlreadyCompleted: 'This mission is already completed',
+    missionFrequencyLocked: 'Mission frequency cannot be changed after submissions exist',
+    rewardHasHistory: 'This reward has history and cannot be deleted',
     categoryNotFound: 'Category not found',
     categoryMustBeMission: 'Category must be a mission category',
     categoryMustBeReward: 'Category must be a reward category',

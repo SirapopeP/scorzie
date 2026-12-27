@@ -30,6 +30,7 @@ import {
   formatFamilyDayLabel,
   formatFamilyMonthLabel,
 } from '@/lib/dates';
+import { translateTransactionReason } from '@/lib/transaction-reasons';
 
 type I18nContextValue = {
   locale: Locale;
@@ -44,6 +45,7 @@ type I18nContextValue = {
   formatDate: (value: Date | string) => string;
   formatMonthLabel: (monthKey: string) => string;
   formatDayLabel: (dateKey: string) => string;
+  translateReason: (reason: string | null | undefined) => string | null;
 };
 
 const I18nContext = createContext<I18nContextValue | null>(null);
@@ -135,6 +137,7 @@ export function I18nProvider({
       formatDate: (value) => formatFamilyDate(value, locale),
       formatMonthLabel: (monthKey) => formatFamilyMonthLabel(monthKey, locale),
       formatDayLabel: (dateKey) => formatFamilyDayLabel(dateKey, locale),
+      translateReason: (reason) => translateTransactionReason(reason, dict),
     }),
     [applyLocale, dict, locale, userId],
   );

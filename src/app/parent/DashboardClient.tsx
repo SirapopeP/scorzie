@@ -26,6 +26,7 @@ type Redemption = {
   usedAt: Date | null;
   usedBy?: { name: string } | null;
   userId?: string;
+  pointsCost?: number | null;
   reward: { title: string; pointsCost: number };
   user: { id?: string; name: string };
 };
@@ -84,7 +85,7 @@ export default function DashboardClient({
   myTransactions: Transaction[];
   storeRewards: Reward[];
 }) {
-  const { dict, t, getErrorMessage, formatDateTime, formatDate } = useI18n();
+  const { dict, t, getErrorMessage, formatDateTime, formatDate, translateReason } = useI18n();
   const [tab, setTab] = useState<'mine' | 'admin'>('mine');
   const [selectedMember, setSelectedMember] = useState<User | null>(null);
   const [amount, setAmount] = useState<number>(0);
@@ -314,7 +315,7 @@ export default function DashboardClient({
                 {myTransactions.slice(0, 10).map((tx) => (
                   <div key={tx.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between' }}>
                     <div>
-                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</div>
+                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || translateReason(tx.reason) || dict.common.manual}</div>
                       {tx.createdBy && (
                         <div className="text-muted" style={{ fontSize: '0.8rem' }}>{t(dict.common.byName, { name: tx.createdBy.name })}</div>
                       )}
@@ -344,7 +345,7 @@ export default function DashboardClient({
                       {t(dict.dashboard.wantsToRedeem, {
                         name: redemption.user.name,
                         title: redemption.reward.title,
-                        points: redemption.reward.pointsCost,
+                        points: redemption.pointsCost ?? redemption.reward.pointsCost,
                       })}
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -433,7 +434,7 @@ export default function DashboardClient({
                     {transactions.filter((tx) => tx.userId === member.id).slice(0, 5).map((tx) => (
                       <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--panel)', borderRadius: '6px' }}>
                         <div>
-                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</span>
+                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || translateReason(tx.reason) || dict.common.manual}</span>
                           <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
                             {formatDate(tx.timestamp)} {tx.createdBy && t(dict.common.byNameShort, { name: tx.createdBy.name })}
                           </div>

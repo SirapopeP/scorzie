@@ -84,6 +84,7 @@ model Redemption {
   user      User      @relation("RedemptionUser", fields: [userId], references: [id])
   userId    String
   status    String    @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
+  pointsCost Int?
   timestamp DateTime  @default(now())
   usedAt    DateTime?
   usedBy    User?     @relation("RedemptionUsedBy", fields: [usedById], references: [id])

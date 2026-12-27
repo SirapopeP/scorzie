@@ -141,8 +141,8 @@ export function parseOverviewFilters(params: OverviewSearchParams): OverviewFilt
 
 export function shiftMonthKey(monthKey: string, delta: number): string {
   const [year, month] = monthKey.split('-').map(Number);
-  const shifted = new Date(year, month - 1 + delta, 1);
-  return `${shifted.getFullYear()}-${String(shifted.getMonth() + 1).padStart(2, '0')}`;
+  const shifted = new Date(Date.UTC(year, month - 1 + delta, 1));
+  return `${shifted.getUTCFullYear()}-${String(shifted.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
 export function isValidMonthKey(value: string): boolean {

@@ -7,6 +7,14 @@ import { hashPin, validatePin } from './pin';
 import { getMissionDateKey } from './dates';
 import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
+import { attachAwardedPointsForUser } from './awarded-points-resolve';
+import { namedUserSelect, publicUserSelect } from './public-user';
+import {
+  missionApprovedReason,
+  redemptionRefundAmount,
+  rewardRefundReason,
+  rewardRequestedReason,
+} from './transaction-reasons';
 
 function revalidateApp() {
   revalidatePath('/');
@@ -274,7 +282,11 @@ export async function getTransactions(userId?: string) {
 
   return prisma.transaction.findMany({
     where: scopedUserId ? { userId: scopedUserId } : undefined,
-    include: { tag: true, user: true, createdBy: true },
+    include: {
+      tag: true,
+      user: { select: publicUserSelect },
+      createdBy: { select: namedUserSelect },
+    },
     orderBy: { timestamp: 'desc' },
     take: 50,
   });
@@ -299,7 +311,7 @@ export async function getRewards(activeOnly = false) {
     where: onlyActive ? { isActive: true } : undefined,
     orderBy: { pointsCost: 'asc' },
     include: {
-      proposedBy: true,
+      proposedBy: { select: namedUserSelect },
       category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
     },
   });
@@ -390,12 +402,24 @@ export async function proposeReward(data: {
 
 export async function deleteReward(id: string) {
   await requireParent();
+  const reward = await prisma.reward.findUnique({
+    where: { id },
+    select: { id: true, _count: { select: { redemptions: true } } },
+  });
+  if (!reward) throw new Error('Reward not found');
+  if (reward._count.redemptions > 0) {
+    throw new Error('This reward has history and cannot be deleted');
+  }
+
   await prisma.reward.delete({ where: { id } });
   revalidateApp();
 }
 
 export async function toggleRewardActive(id: string, isActive: boolean) {
   await requireParent();
+  const reward = await prisma.reward.findUnique({ where: { id }, select: { id: true } });
+  if (!reward) throw new Error('Reward not found');
+
   await prisma.reward.update({
     where: { id },
     data: { isActive },
@@ -407,42 +431,45 @@ export async function toggleRewardActive(id: string, isActive: boolean) {
 export async function requestRedemption(rewardId: string) {
   const session = await requireSession();
 
-  const reward = await prisma.reward.findUnique({ where: { id: rewardId } });
-  if (!reward || !reward.isActive) throw new Error('Reward not found');
+  await prisma.$transaction(async (tx) => {
+    const reward = await tx.reward.findUnique({ where: { id: rewardId } });
+    if (!reward || !reward.isActive) throw new Error('Reward not found');
 
-  const member = await prisma.user.findUnique({ where: { id: session.id } });
-  if (!member) throw new Error('Family member not found');
+    const member = await tx.user.findUnique({ where: { id: session.id } });
+    if (!member) throw new Error('Family member not found');
 
-  if (member.pointsBalance < reward.pointsCost) {
-    throw new Error('Not enough points');
-  }
-
-  const parentCount = await prisma.user.count({ where: { role: 'PARENT' } });
-  const autoApprove = member.role === 'PARENT' && parentCount <= 1;
-
-  await prisma.$transaction([
-    prisma.user.update({
-      where: { id: member.id },
+    const parentCount = await tx.user.count({ where: { role: 'PARENT' } });
+    const autoApprove = member.role === 'PARENT' && parentCount <= 1;
+    const deducted = await tx.user.updateMany({
+      where: {
+        id: member.id,
+        pointsBalance: { gte: reward.pointsCost },
+      },
       data: {
         pointsBalance: { decrement: reward.pointsCost },
       },
-    }),
-    prisma.transaction.create({
+    });
+    if (deducted.count !== 1) {
+      throw new Error('Not enough points');
+    }
+
+    await tx.transaction.create({
       data: {
         userId: member.id,
         amount: -reward.pointsCost,
-        reason: `Requested reward: ${reward.title}`,
+        reason: rewardRequestedReason(reward.title),
         createdById: member.id,
       },
-    }),
-    prisma.redemption.create({
+    });
+    await tx.redemption.create({
       data: {
         userId: member.id,
         rewardId,
         status: autoApprove ? 'APPROVED' : 'PENDING',
+        pointsCost: reward.pointsCost,
       },
-    }),
-  ]);
+    });
+  });
 
   revalidateApp();
 }
@@ -452,7 +479,7 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
 
   const redemption = await prisma.redemption.findUnique({
     where: { id },
-    include: { reward: true, user: true },
+    include: { reward: true, user: { select: publicUserSelect } },
   });
 
   if (!redemption) throw new Error('Redemption not found');
@@ -461,33 +488,34 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
     throw new Error('You cannot approve or reject your own redemption');
   }
 
-  if (status === 'REJECTED') {
-    await prisma.$transaction([
-      prisma.redemption.update({
-        where: { id },
-        data: { status },
-      }),
-      prisma.user.update({
-        where: { id: redemption.userId },
-        data: {
-          pointsBalance: { increment: redemption.reward.pointsCost },
-        },
-      }),
-      prisma.transaction.create({
-        data: {
-          userId: redemption.userId,
-          amount: redemption.reward.pointsCost,
-          reason: `Refund for rejected reward: ${redemption.reward.title}`,
-          createdById: parent.id,
-        },
-      }),
-    ]);
-  } else {
-    await prisma.redemption.update({
-      where: { id },
+  const refundAmount = redemptionRefundAmount(redemption);
+
+  await prisma.$transaction(async (tx) => {
+    const updated = await tx.redemption.updateMany({
+      where: { id, status: 'PENDING' },
       data: { status },
     });
-  }
+    if (updated.count !== 1) {
+      throw new Error('Redemption is already reviewed');
+    }
+
+    if (status === 'REJECTED') {
+      await tx.user.update({
+        where: { id: redemption.userId },
+        data: {
+          pointsBalance: { increment: refundAmount },
+        },
+      });
+      await tx.transaction.create({
+        data: {
+          userId: redemption.userId,
+          amount: refundAmount,
+          reason: rewardRefundReason(redemption.reward.title),
+          createdById: parent.id,
+        },
+      });
+    }
+  });
 
   revalidateApp();
 }
@@ -504,13 +532,16 @@ export async function markRedemptionUsed(id: string) {
     throw new Error('This reward is already marked as used');
   }
 
-  await prisma.redemption.update({
-    where: { id },
+  const marked = await prisma.redemption.updateMany({
+    where: { id, status: 'APPROVED', usedAt: null },
     data: {
       usedAt: new Date(),
       usedById: parent.id,
     },
   });
+  if (marked.count !== 1) {
+    throw new Error('This reward is already marked as used');
+  }
 
   revalidateApp();
 }
@@ -527,13 +558,16 @@ export async function undoRedemptionUsed(id: string) {
     throw new Error('This reward is already ready to use');
   }
 
-  await prisma.redemption.update({
-    where: { id },
+  const unmarked = await prisma.redemption.updateMany({
+    where: { id, status: 'APPROVED', usedAt: { not: null } },
     data: {
       usedAt: null,
       usedById: null,
     },
   });
+  if (unmarked.count !== 1) {
+    throw new Error('This reward is already ready to use');
+  }
 
   revalidateApp();
 }
@@ -544,7 +578,11 @@ export async function getRedemptions(userId?: string) {
 
   return prisma.redemption.findMany({
     where: scopedUserId ? { userId: scopedUserId } : undefined,
-    include: { reward: true, user: true, usedBy: true },
+    include: {
+      reward: true,
+      user: { select: publicUserSelect },
+      usedBy: { select: namedUserSelect },
+    },
     orderBy: { timestamp: 'desc' },
   });
 }
@@ -600,7 +638,7 @@ function parseMissionDetails(data: MissionDetailsInput) {
 }
 
 async function saveMissionDetails(
-  mission: { id: string; createdById: string | null; categoryId: string | null },
+  mission: { id: string; createdById: string | null; categoryId: string | null; frequency: string },
   data: MissionDetailsInput,
   extra?: { isActive?: boolean },
 ) {
@@ -610,6 +648,15 @@ async function saveMissionDetails(
 
   if (extra?.isActive !== undefined && typeof extra.isActive !== 'boolean') {
     throw new Error('Active status must be true or false');
+  }
+
+  if (details.frequency !== mission.frequency) {
+    const submissionCount = await prisma.missionSubmission.count({
+      where: { missionId: mission.id },
+    });
+    if (submissionCount > 0) {
+      throw new Error('Mission frequency cannot be changed after submissions exist');
+    }
   }
 
   // Update only the mission definition. Approved transactions and past
@@ -665,8 +712,8 @@ export async function getMissions() {
       ...(session.role === 'PARENT' ? {} : { createdById: session.id }),
     },
     include: {
-      assignedUser: true,
-      createdBy: true,
+      assignedUser: { select: publicUserSelect },
+      createdBy: { select: publicUserSelect },
       category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
       submissions: { select: { status: true, round: true } },
     },
@@ -776,13 +823,22 @@ export async function reopenMission(id: string) {
     throw new Error('Only completed one-time missions can be re-opened');
   }
 
-  await prisma.mission.update({
-    where: { id: mission.id },
+  const reopened = await prisma.mission.updateMany({
+    where: {
+      id: mission.id,
+      round: mission.round,
+      isActive: true,
+      isArchived: false,
+      frequency: 'ONE_TIME',
+    },
     data: {
       round: mission.round + 1,
       reopenedAt: new Date(),
     },
   });
+  if (reopened.count !== 1) {
+    throw new Error('Only completed one-time missions can be re-opened');
+  }
 
   revalidateApp();
 }
@@ -819,7 +875,10 @@ export async function getPendingMissionSubmissions() {
   const session = await requireSession();
   const pending = await prisma.missionSubmission.findMany({
     where: { status: 'PENDING' },
-    include: { mission: { include: { createdBy: true } }, user: true },
+    include: {
+      mission: { include: { createdBy: { select: namedUserSelect } } },
+      user: { select: namedUserSelect },
+    },
     orderBy: { submittedAt: 'desc' },
   });
 
@@ -858,8 +917,8 @@ export async function reviewMissionSubmission(
 
     const awardedPoints = status === 'APPROVED' ? submission.mission.points : null;
 
-    await tx.missionSubmission.update({
-      where: { id: submissionId },
+    const reviewed = await tx.missionSubmission.updateMany({
+      where: { id: submissionId, status: 'PENDING' },
       data: {
         status,
         reviewerNote: normalizeOptionalText(reviewerNote),
@@ -868,13 +927,16 @@ export async function reviewMissionSubmission(
         awardedPoints,
       },
     });
+    if (reviewed.count !== 1) {
+      throw new Error('Submission is already reviewed');
+    }
 
     if (status === 'APPROVED' && awardedPoints !== null) {
       await tx.transaction.create({
         data: {
           userId: submission.userId,
           amount: awardedPoints,
-          reason: `Mission approved: ${submission.mission.title}`,
+          reason: missionApprovedReason(submission.mission.title),
           createdById: session.id,
         },
       });
@@ -902,8 +964,8 @@ export async function getMyMissions() {
       OR: [{ assignedUserId: null }, { assignedUserId: session.id }],
     },
     include: {
-      createdBy: true,
-      assignedUser: true,
+      createdBy: { select: namedUserSelect },
+      assignedUser: { select: namedUserSelect },
       category: { select: { id: true, slug: true, name: true } },
     },
     orderBy: [{ frequency: 'asc' }, { title: 'asc' }],
@@ -911,7 +973,9 @@ export async function getMyMissions() {
 
   const submissions = await prisma.missionSubmission.findMany({
     where: { userId: session.id },
-    include: { mission: true },
+    include: {
+      mission: { select: { title: true, frequency: true, points: true } },
+    },
     orderBy: { submittedAt: 'desc' },
   });
 
@@ -940,65 +1004,13 @@ export async function getMyMissions() {
     };
   });
 
-  const history = await attachAwardedPoints(session.id, submissions.slice(0, 20));
+  const history = await attachAwardedPointsForUser(session.id, submissions.slice(0, 20));
 
   return {
     todayKey,
     missions: missionCards,
     history,
   };
-}
-
-async function attachAwardedPoints<T extends {
-  id: string;
-  status: string;
-  userId: string;
-  reviewedAt: Date | null;
-  reviewedById: string | null;
-  awardedPoints: number | null;
-  mission: { title: string; points: number };
-}>(userId: string, submissions: T[]) {
-  const needsLookup = submissions.some(
-    (submission) => submission.status === 'APPROVED' && submission.awardedPoints == null,
-  );
-
-  const approvalTransactions = needsLookup
-    ? await prisma.transaction.findMany({
-        where: {
-          userId,
-          amount: { gt: 0 },
-          reason: { startsWith: 'Mission approved:' },
-        },
-        orderBy: { timestamp: 'desc' },
-      })
-    : [];
-
-  const unusedTransactions = [...approvalTransactions];
-
-  return submissions.map((submission) => {
-    if (submission.status !== 'APPROVED') {
-      return { ...submission, awardedPoints: null };
-    }
-    if (submission.awardedPoints != null) {
-      return submission;
-    }
-
-    const reviewedAtMs = submission.reviewedAt?.getTime() ?? null;
-    const matchIndex = unusedTransactions.findIndex((transaction) => {
-      if (submission.reviewedById && transaction.createdById !== submission.reviewedById) {
-        return false;
-      }
-      if (reviewedAtMs == null) return false;
-      return Math.abs(transaction.timestamp.getTime() - reviewedAtMs) <= 5000;
-    });
-
-    if (matchIndex >= 0) {
-      const [matched] = unusedTransactions.splice(matchIndex, 1);
-      return { ...submission, awardedPoints: matched.amount };
-    }
-
-    return { ...submission, awardedPoints: submission.mission.points };
-  });
 }
 
 export async function submitMission(missionId: string, note?: string) {
@@ -1039,16 +1051,53 @@ export async function submitMission(missionId: string, note?: string) {
       );
     }
 
-    await tx.missionSubmission.create({
-      data: {
-        missionId: mission.id,
-        userId: session.id,
-        status: 'PENDING',
-        note: normalizeOptionalText(note),
-        dateKey,
-        round: mission.round,
-      },
-    });
+    const submissionId = crypto.randomUUID();
+    const inserted = await tx.$executeRaw`
+      INSERT INTO "MissionSubmission" (
+        "id", "missionId", "userId", "status", "note", "reviewedById", "reviewedAt",
+        "submittedAt", "awardedPoints", "round", "dateKey"
+      )
+      SELECT
+        ${submissionId},
+        ${mission.id},
+        ${session.id},
+        ${'PENDING'},
+        ${normalizeOptionalText(note)},
+        NULL,
+        NULL,
+        ${new Date()},
+        NULL,
+        ${mission.round},
+        ${dateKey}
+      WHERE NOT EXISTS (
+        SELECT 1 FROM "MissionSubmission"
+        WHERE "missionId" = ${mission.id}
+          AND "userId" = ${session.id}
+          AND "round" = ${mission.round}
+          AND "dateKey" = ${dateKey}
+          AND "status" IN (${'PENDING'}, ${'APPROVED'})
+      )
+    `;
+
+    if (inserted === 0) {
+      const raced = await tx.missionSubmission.findFirst({
+        where: {
+          missionId: mission.id,
+          userId: session.id,
+          round: mission.round,
+          dateKey,
+          status: { in: ['PENDING', 'APPROVED'] },
+        },
+      });
+      if (raced?.status === 'APPROVED') {
+        throw new Error(
+          mission.frequency === 'DAILY'
+            ? 'This mission is already completed today'
+            : 'This mission is already completed',
+        );
+      }
+      throw new Error('This mission is already waiting for approval');
+    }
   });
 
   revalidateApp();

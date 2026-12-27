@@ -64,7 +64,7 @@ export default function ChildDashboardClient({
   pendingMissions: PendingMission[];
   rewardCategories: CategoryOption[];
 }) {
-  const { dict, t, getErrorMessage, formatDateTime } = useI18n();
+  const { dict, t, getErrorMessage, formatDateTime, translateReason } = useI18n();
   const [loadingId, setLoadingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [proposeTitle, setProposeTitle] = useState('');
@@ -271,9 +271,9 @@ export default function ChildDashboardClient({
               {transactions.slice(0, 10).map((tx) => (
                 <div key={tx.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between' }}>
                   <div>
-                    <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</div>
+                    <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || translateReason(tx.reason) || dict.common.manual}</div>
                     <div className="text-muted" style={{ fontSize: '0.8rem' }}>
-                      {tx.reason}
+                      {translateReason(tx.reason)}
                       {tx.createdBy && (
                         <div style={{ color: 'var(--primary)', marginTop: '0.2rem', fontWeight: 'bold' }}>
                           {t(dict.common.byName, { name: tx.createdBy.name })}
