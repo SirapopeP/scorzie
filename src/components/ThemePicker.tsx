@@ -1,19 +1,30 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { COLOR_MODES, THEME_OPTIONS, type ColorMode } from '@/lib/theme';
+import { COLOR_MODES, THEME_OPTIONS, type ColorMode, type ThemeId } from '@/lib/theme';
 import { useTheme } from './ThemeProvider';
+import { useI18n } from '@/components/I18nProvider';
 
-const MODE_LABELS: Record<ColorMode, string> = {
-  LIGHT: 'Light',
-  DARK: 'Dark',
-  SYSTEM: 'System',
+const THEME_LABEL_KEYS: Record<ThemeId, 'mintMatcha' | 'skyCloud' | 'warmPeach' | 'lavenderBerry' | 'oceanTeal' | 'sunnyMarigold'> = {
+  'mint-matcha': 'mintMatcha',
+  'sky-cloud': 'skyCloud',
+  'warm-peach': 'warmPeach',
+  'lavender-berry': 'lavenderBerry',
+  'ocean-teal': 'oceanTeal',
+  'sunny-marigold': 'sunnyMarigold',
 };
 
 export default function ThemePicker({ embedded = false }: { embedded?: boolean }) {
   const { theme, colorMode, setTheme, setColorMode } = useTheme();
+  const { dict } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+
+  const modeLabels: Record<ColorMode, string> = {
+    LIGHT: dict.theme.light,
+    DARK: dict.theme.dark,
+    SYSTEM: dict.theme.system,
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -46,11 +57,11 @@ export default function ThemePicker({ embedded = false }: { embedded?: boolean }
         aria-haspopup="dialog"
         onClick={() => setOpen((current) => !current)}
       >
-        Theme
+        {dict.common.theme}
       </button>
       {open && (
-        <div className="theme-picker-panel" role="dialog" aria-label="Theme picker">
-          <div style={{ fontWeight: 700, marginBottom: '0.65rem' }}>Color theme</div>
+        <div className="theme-picker-panel" role="dialog" aria-label={dict.theme.picker}>
+          <div style={{ fontWeight: 700, marginBottom: '0.65rem' }}>{dict.theme.colorTheme}</div>
           <div className="theme-swatch-grid">
             {THEME_OPTIONS.map((option) => (
               <button
@@ -64,11 +75,11 @@ export default function ThemePicker({ embedded = false }: { embedded?: boolean }
                   <span style={{ background: option.swatch }} />
                   <span style={{ background: option.accent }} />
                 </span>
-                {option.label}
+                {dict.theme[THEME_LABEL_KEYS[option.id]]}
               </button>
             ))}
           </div>
-          <div className="mode-toggle" role="group" aria-label="Light, dark, or system mode">
+          <div className="mode-toggle" role="group" aria-label={dict.theme.modeGroup}>
             {COLOR_MODES.map((mode) => (
               <button
                 key={mode}
@@ -76,7 +87,7 @@ export default function ThemePicker({ embedded = false }: { embedded?: boolean }
                 className={`btn ${colorMode === mode ? 'btn-primary' : 'btn-outline'}`}
                 onClick={() => setColorMode(mode)}
               >
-                {MODE_LABELS[mode]}
+                {modeLabels[mode]}
               </button>
             ))}
           </div>

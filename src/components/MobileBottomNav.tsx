@@ -4,13 +4,15 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import NavIcon from '@/components/NavIcons';
 import { getNavItems, isNavItemActive, type AppRole } from '@/lib/nav';
+import { useI18n } from '@/components/I18nProvider';
 
 export default function MobileBottomNav({ role }: { role: AppRole }) {
   const pathname = usePathname();
-  const items = getNavItems(role);
+  const { dict } = useI18n();
+  const items = getNavItems(role, dict);
 
   return (
-    <nav className="app-bottom-nav" aria-label="Primary">
+    <nav className="app-bottom-nav" aria-label={dict.common.primaryNav}>
       {items.map((item) => {
         const active = isNavItemActive(pathname, item);
         return (
@@ -21,7 +23,7 @@ export default function MobileBottomNav({ role }: { role: AppRole }) {
             aria-current={active ? 'page' : undefined}
           >
             <NavIcon name={item.icon} />
-            <span>{item.label}</span>
+            <span>{item.shortLabel}</span>
           </Link>
         );
       })}

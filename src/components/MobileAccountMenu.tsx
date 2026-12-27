@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import ThemePicker from '@/components/ThemePicker';
 import { logoutUser } from '@/lib/auth-actions';
+import { useI18n } from '@/components/I18nProvider';
 
 export default function MobileAccountMenu({
   name,
@@ -13,6 +14,7 @@ export default function MobileAccountMenu({
   greeting: string;
   logoutClassName: string;
 }) {
+  const { dict, t } = useI18n();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -51,7 +53,7 @@ export default function MobileAccountMenu({
         aria-expanded={open}
         aria-haspopup="dialog"
         aria-controls={menuId}
-        aria-label={`Account menu for ${name}`}
+        aria-label={t(dict.common.accountMenuFor, { name })}
         onClick={() => setOpen((current) => !current)}
       >
         <span className="account-menu-trigger-name">{name}</span>
@@ -75,7 +77,7 @@ export default function MobileAccountMenu({
           id={menuId}
           className="account-menu-panel"
           role="dialog"
-          aria-label="Account menu"
+          aria-label={dict.common.accountMenu}
         >
           <div className="account-menu-greeting">
             <span className="account-menu-greeting-label">{greeting}</span>
@@ -84,7 +86,7 @@ export default function MobileAccountMenu({
           <ThemePicker embedded />
           <form action={logoutUser}>
             <button type="submit" className={`btn ${logoutClassName} account-menu-logout`}>
-              Logout
+              {dict.common.logout}
             </button>
           </form>
         </div>

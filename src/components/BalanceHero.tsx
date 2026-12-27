@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import GoldStarCoin from './GoldStarCoin';
+import { useI18n } from '@/components/I18nProvider';
 
 const COUNT_DURATION_MS = 820;
 
@@ -14,6 +15,7 @@ function prefersReducedMotion() {
 }
 
 export default function BalanceHero({ balance }: { balance: number }) {
+  const { dict, t } = useI18n();
   const [displayValue, setDisplayValue] = useState(0);
   const [isPopping, setIsPopping] = useState(false);
   const displayRef = useRef(0);
@@ -86,12 +88,12 @@ export default function BalanceHero({ balance }: { balance: number }) {
   }, []);
 
   return (
-    <section className="balance-hero animate-fade-in" aria-label={`Your balance ${balance} points`}>
+    <section className="balance-hero animate-fade-in" aria-label={t(dict.dashboard.yourBalanceAria, { count: balance })}>
       <div className="balance-hero-copy">
-        <p className="balance-hero-label">Your Balance</p>
+        <p className="balance-hero-label">{dict.dashboard.yourBalance}</p>
         <div className={`balance-hero-amount${isPopping ? ' is-popping' : ''}`}>
           <span className="balance-hero-number">{displayValue}</span>
-          <span className="balance-hero-unit">pts</span>
+          <span className="balance-hero-unit">{dict.common.pts}</span>
         </div>
       </div>
       <GoldStarCoin />

@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { createFamilyMember, deleteFamilyMember, updateFamilyMember } from '@/lib/actions';
+import { useI18n } from '@/components/I18nProvider';
 
 type Member = {
   id: string;
@@ -10,12 +11,8 @@ type Member = {
   hasPin: boolean;
 };
 
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong';
-}
-
 export default function FamilyClient({ members }: { members: Member[] }) {
+  const { dict, t, getErrorMessage } = useI18n();
   const [name, setName] = useState('');
   const [role, setRole] = useState<'PARENT' | 'CHILD'>('CHILD');
   const [pin, setPin] = useState('');
@@ -64,7 +61,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
 
   return (
     <div>
-      <h1 style={{ marginBottom: '2rem' }}>Family Members</h1>
+      <h1 style={{ marginBottom: '2rem' }}>{dict.family.title}</h1>
       {error && (
         <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
@@ -72,23 +69,23 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       )}
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '3rem' }}>
-        <h2 style={{ marginBottom: '1.5rem' }}>Add Family Member</h2>
+        <h2 style={{ marginBottom: '1.5rem' }}>{dict.family.addMember}</h2>
         <form onSubmit={handleCreate} style={{ display: 'grid', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Name</label>
-            <input required className="input-field" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Alice" />
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.family.name}</label>
+            <input required className="input-field" value={name} onChange={(e) => setName(e.target.value)} placeholder={dict.family.namePlaceholder} />
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '1rem' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '0.5rem' }}>Role</label>
+              <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.family.role}</label>
               <select className="input-field" value={role} onChange={(e) => setRole(e.target.value as 'PARENT' | 'CHILD')}>
-                <option value="CHILD">Child</option>
-                <option value="PARENT">Parent</option>
+                <option value="CHILD">{dict.common.child}</option>
+                <option value="PARENT">{dict.common.parent}</option>
               </select>
             </div>
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                {role === 'PARENT' ? 'PIN (required)' : 'PIN (optional)'}
+                {role === 'PARENT' ? dict.family.pinRequired : dict.family.pinOptional}
               </label>
               <input
                 type="password"
@@ -97,12 +94,12 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                 className="input-field"
                 value={pin}
                 onChange={(e) => setPin(e.target.value)}
-                placeholder="At least 4 characters"
+                placeholder={dict.family.pinPlaceholder}
               />
             </div>
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading}>
-            {loading ? 'Saving...' : '+ Add Member'}
+            {loading ? dict.common.saving : dict.family.addMemberButton}
           </button>
         </form>
       </div>
@@ -113,7 +110,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
             <div>
               <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{member.name}</div>
               <div className="text-muted">
-                {member.role === 'PARENT' ? 'Parent' : 'Child'} · {member.hasPin ? 'PIN set' : 'No PIN'}
+                {member.role === 'PARENT' ? dict.common.parent : dict.common.child} · {member.hasPin ? dict.family.pinSet : dict.family.noPin}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
@@ -126,12 +123,12 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                   setClearPin(false);
                 }}
               >
-                Edit / Reset PIN
+                {dict.family.editResetPin}
               </button>
               <button
                 className="btn btn-danger"
                 onClick={async () => {
-                  if (confirm(`Delete ${member.name}?`)) {
+                  if (confirm(t(dict.family.deleteConfirm, { name: member.name }))) {
                     try {
                       await deleteFamilyMember(member.id);
                     } catch (err) {
@@ -140,7 +137,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                   }
                 }}
               >
-                Delete
+                {dict.common.delete}
               </button>
             </div>
           </div>
@@ -150,35 +147,35 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       {editing && (
         <div className="modal-overlay">
           <div className="modal-content animate-fade-in">
-            <h2>Update {editing.name}</h2>
+            <h2>{t(dict.family.updateMember, { name: editing.name })}</h2>
             <form onSubmit={handleUpdate} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Name</label>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.family.name}</label>
                 <input required className="input-field" value={editName} onChange={(e) => setEditName(e.target.value)} />
               </div>
               <div>
                 <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                  {editing.role === 'PARENT' ? 'New PIN (leave blank to keep current)' : 'New PIN (optional)'}
+                  {editing.role === 'PARENT' ? dict.family.newPinKeep : dict.family.newPinOptional}
                 </label>
                 <input
                   type="password"
                   className="input-field"
                   value={editPin}
                   onChange={(e) => setEditPin(e.target.value)}
-                  placeholder="At least 4 characters"
+                  placeholder={dict.family.pinPlaceholder}
                   minLength={editPin ? 4 : undefined}
                 />
               </div>
               {editing.role === 'CHILD' && editing.hasPin && (
                 <label style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
                   <input type="checkbox" checked={clearPin} onChange={(e) => setClearPin(e.target.checked)} />
-                  Remove child PIN
+                  {dict.family.removeChildPin}
                 </label>
               )}
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setEditing(null)}>Cancel</button>
+                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setEditing(null)}>{dict.common.cancel}</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? 'Saving...' : 'Save'}
+                  {loading ? dict.common.saving : dict.common.save}
                 </button>
               </div>
             </form>

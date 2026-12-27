@@ -5,6 +5,7 @@ import { createReward, toggleRewardActive, deleteReward, updateReward } from '@/
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import { useI18n } from '@/components/I18nProvider';
 
 type Reward = {
   id: string;
@@ -14,7 +15,7 @@ type Reward = {
   categoryId?: string | null;
   proposedById?: string | null;
   proposedBy?: { name: string } | null;
-  category?: { id: string; name: string; defaultPoints?: number } | null;
+  category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
 };
 
 type RewardForm = {
@@ -22,11 +23,6 @@ type RewardForm = {
   pointsCost: number;
   categoryId: string;
 };
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong';
-}
 
 const emptyForm: RewardForm = {
   title: '',
@@ -41,6 +37,7 @@ function categoriesForForm(categories: CategoryOption[], reward?: Reward | null)
     ...categories,
     {
       id: reward.category.id,
+      slug: reward.category.slug ?? '',
       name: reward.category.name,
       defaultPoints: reward.category.defaultPoints ?? reward.pointsCost,
       isActive: false,
@@ -55,6 +52,7 @@ export default function RewardsClient({
   rewards: Reward[];
   categories: CategoryOption[];
 }) {
+  const { dict, t, getErrorMessage } = useI18n();
   const [createForm, setCreateForm] = useState(emptyForm);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -125,7 +123,7 @@ export default function RewardsClient({
   };
 
   const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to reject and delete this proposed reward?')) {
+    if (confirm(dict.rewards.rejectProposedConfirm)) {
       setError('');
       try {
         await deleteReward(id);
@@ -150,7 +148,7 @@ export default function RewardsClient({
 
   return (
     <div>
-      <h1 style={{ marginBottom: '2rem' }}>Manage Rewards</h1>
+      <h1 style={{ marginBottom: '2rem' }}>{dict.rewards.manageTitle}</h1>
       {error && !editingReward && (
         <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
@@ -159,22 +157,25 @@ export default function RewardsClient({
 
       {proposedRewards.length > 0 && (
         <div className="glass-panel" style={{ padding: '2rem', marginBottom: '3rem', border: '1px solid var(--warning)' }}>
-          <h2 style={{ color: 'var(--warning)', marginBottom: '1.5rem' }}>Proposed by Kids</h2>
+          <h2 style={{ color: 'var(--warning)', marginBottom: '1.5rem' }}>{dict.rewards.proposedByKids}</h2>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {proposedRewards.map((reward) => (
               <div key={reward.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', gap: '1rem', flexWrap: 'wrap' }}>
                 <div>
                   <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                     <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{reward.title}</div>
-                    <CategoryBadge name={reward.category?.name} />
+                    <CategoryBadge category={reward.category} />
                   </div>
                   <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.25rem' }}>
-                    {reward.pointsCost} pts <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal' }}>— Proposed by {reward.proposedBy?.name}</span>
+                    {reward.pointsCost} {dict.common.pts}{' '}
+                    <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal' }}>
+                      {t(dict.rewards.proposedBy, { name: reward.proposedBy?.name ?? '' })}
+                    </span>
                   </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="btn btn-secondary" onClick={() => handleToggle(reward.id, false)}>Approve</button>
-                  <button className="btn btn-danger" onClick={() => handleDelete(reward.id)}>Reject</button>
+                  <button className="btn btn-secondary" onClick={() => handleToggle(reward.id, false)}>{dict.common.approve}</button>
+                  <button className="btn btn-danger" onClick={() => handleDelete(reward.id)}>{dict.common.reject}</button>
                 </div>
               </div>
             ))}
@@ -183,11 +184,11 @@ export default function RewardsClient({
       )}
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '3rem' }}>
-        <h2 style={{ marginBottom: '1.5rem' }}>Create New Reward</h2>
+        <h2 style={{ marginBottom: '1.5rem' }}>{dict.rewards.createNew}</h2>
         <form onSubmit={handleCreate} style={{ display: 'grid', gap: '1rem' }}>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reward Title</label>
-            <input required type="text" className="input-field" value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} placeholder="e.g. 1 Hour Video Games" />
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.rewardTitle}</label>
+            <input required type="text" className="input-field" value={createForm.title} onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })} placeholder={dict.rewards.rewardTitlePlaceholder} />
           </div>
           <CategorySelect
             id="create-reward-category"
@@ -196,41 +197,45 @@ export default function RewardsClient({
             onChange={(categoryId) => setCreateForm(applyCategory(createForm, categoryId, categories))}
           />
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points Cost</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.pointsCost}</label>
             <input required type="number" min="1" className="input-field" value={createForm.pointsCost || ''} onChange={(e) => setCreateForm({ ...createForm, pointsCost: Number(e.target.value) })} />
             {selectedCreateCategory && (
               <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
-                Default: {selectedCreateCategory.defaultPoints} pts — you can adjust
+                {t(dict.missions.defaultPointsHint, { points: selectedCreateCategory.defaultPoints })}
               </p>
             )}
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ justifySelf: 'start' }}>
-            {loading ? 'Creating...' : '+ Create'}
+            {loading ? dict.rewards.creating : dict.rewards.create}
           </button>
         </form>
       </div>
 
-      <h2>Existing Rewards</h2>
+      <h2>{dict.rewards.existing}</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
-        {activeAndPastRewards.length === 0 && <p className="text-muted">No rewards created yet.</p>}
+        {activeAndPastRewards.length === 0 && <p className="text-muted">{dict.rewards.noneYet}</p>}
         {activeAndPastRewards.map((reward) => (
           <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: reward.isActive ? 1 : 0.6, gap: '1rem', flexWrap: 'wrap' }}>
             <div>
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{reward.title}</div>
-                <CategoryBadge name={reward.category?.name} />
+                <CategoryBadge category={reward.category} />
               </div>
               <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.25rem' }}>
-                {reward.pointsCost} pts
-                {reward.proposedById && <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal', marginLeft: '0.5rem' }}>(Proposed by {reward.proposedBy?.name})</span>}
+                {reward.pointsCost} {dict.common.pts}
+                {reward.proposedById && (
+                  <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal', marginLeft: '0.5rem' }}>
+                    {t(dict.rewards.proposedByParen, { name: reward.proposedBy?.name ?? '' })}
+                  </span>
+                )}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
               <button className="btn btn-outline" onClick={() => startEdit(reward)}>
-                Edit
+                {dict.common.edit}
               </button>
               <button className={`btn ${reward.isActive ? 'btn-danger' : 'btn-secondary'}`} onClick={() => handleToggle(reward.id, reward.isActive)}>
-                {reward.isActive ? 'Deactivate' : 'Activate'}
+                {reward.isActive ? dict.missions.deactivate : dict.missions.activate}
               </button>
             </div>
           </div>
@@ -240,7 +245,7 @@ export default function RewardsClient({
       {editingReward && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-reward-title">
           <div className="modal-content animate-fade-in" style={{ maxWidth: '560px' }}>
-            <h2 id="edit-reward-title">Edit Reward</h2>
+            <h2 id="edit-reward-title">{dict.rewards.editReward}</h2>
             {error && (
               <div className="error-banner" style={{ marginTop: '1rem' }}>
                 {error}
@@ -248,7 +253,7 @@ export default function RewardsClient({
             )}
             <form onSubmit={handleEdit} style={{ display: 'grid', gap: '1rem', marginTop: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reward Title</label>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.rewardTitle}</label>
                 <input required type="text" className="input-field" value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} />
               </div>
               <CategorySelect
@@ -258,11 +263,11 @@ export default function RewardsClient({
                 onChange={(categoryId) => setEditForm(applyCategory(editForm, categoryId, editCategories))}
               />
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points Cost</label>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.pointsCost}</label>
                 <input required type="number" min="1" className="input-field" value={editForm.pointsCost || ''} onChange={(e) => setEditForm({ ...editForm, pointsCost: Number(e.target.value) })} />
                 {selectedEditCategory && (
                   <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
-                    Default: {selectedEditCategory.defaultPoints} pts — you can adjust
+                    {t(dict.missions.defaultPointsHint, { points: selectedEditCategory.defaultPoints })}
                   </p>
                 )}
               </div>
@@ -276,10 +281,10 @@ export default function RewardsClient({
                     setEditForm(emptyForm);
                   }}
                 >
-                  Cancel
+                  {dict.common.cancel}
                 </button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? 'Saving...' : 'Save Changes'}
+                  {loading ? dict.common.saving : dict.missions.saveChanges}
                 </button>
               </div>
             </form>

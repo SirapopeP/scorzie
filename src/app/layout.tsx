@@ -2,9 +2,11 @@ import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
 import { getSession } from "@/lib/auth";
+import { getServerLocale } from "@/lib/i18n/server";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-script";
 import { resolveViewport } from "@/lib/viewport";
 import { ThemeProvider } from "@/components/ThemeProvider";
+import { I18nProvider } from "@/components/I18nProvider";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
 
@@ -52,20 +54,23 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const session = await getSession();
+  const locale = await getServerLocale();
 
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body>
         <Script id="kidrewards-theme-bootstrap" strategy="beforeInteractive">
           {THEME_BOOTSTRAP_SCRIPT}
         </Script>
-        <ThemeProvider
-          signedIn={Boolean(session)}
-          initialTheme={session?.theme}
-          initialColorMode={session?.colorMode}
-        >
-          {children}
-        </ThemeProvider>
+        <I18nProvider initialLocale={locale} userId={session?.id ?? null}>
+          <ThemeProvider
+            signedIn={Boolean(session)}
+            initialTheme={session?.theme}
+            initialColorMode={session?.colorMode}
+          >
+            {children}
+          </ThemeProvider>
+        </I18nProvider>
         <ServiceWorkerRegister />
       </body>
     </html>

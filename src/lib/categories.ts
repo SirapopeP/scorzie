@@ -12,6 +12,7 @@ export async function getActiveCategories(type: CategoryType): Promise<CategoryO
     orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
     select: {
       id: true,
+      slug: true,
       name: true,
       defaultPoints: true,
       isActive: true,

@@ -18,7 +18,6 @@ export default async function ChildMissionsPage() {
         assignableMembers={assignableMembers}
         categories={categories}
         currentUserId={session.id}
-        heading="Missions You Created"
       />
     </div>
   );

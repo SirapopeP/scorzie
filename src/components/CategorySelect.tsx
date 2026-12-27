@@ -1,6 +1,7 @@
 'use client';
 
 import type { CategoryOption } from '@/lib/category-types';
+import { useI18n } from '@/components/I18nProvider';
 
 export default function CategorySelect({
   id,
@@ -13,10 +14,12 @@ export default function CategorySelect({
   value: string;
   onChange: (categoryId: string) => void;
 }) {
+  const { dict, categoryLabel } = useI18n();
+
   return (
     <div>
       <label htmlFor={id} style={{ display: 'block', marginBottom: '0.5rem' }}>
-        Category (Type)
+        {dict.missions.category}
       </label>
       <select
         id={id}
@@ -24,10 +27,10 @@ export default function CategorySelect({
         value={value}
         onChange={(event) => onChange(event.target.value)}
       >
-        <option value="">No category</option>
+        <option value="">{dict.missions.noCategory}</option>
         {categories.map((category) => (
           <option key={category.id} value={category.id}>
-            {category.name} ({category.defaultPoints} pts)
+            {categoryLabel(category)} ({category.defaultPoints} {dict.common.pts})
           </option>
         ))}
       </select>
