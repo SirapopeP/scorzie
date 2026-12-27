@@ -14,6 +14,7 @@ import DashboardMissions, { type DashboardMissionCard } from '@/components/Dashb
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
+import CategoryBadge from '@/components/CategoryBadge';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
 type Tag = { id: string; name: string; type: string };
@@ -43,7 +44,13 @@ type Transaction = {
   createdBy?: { name: string } | null;
   userId: string;
 };
-type Reward = { id: string; title: string; pointsCost: number; isActive: boolean };
+type Reward = {
+  id: string;
+  title: string;
+  pointsCost: number;
+  isActive: boolean;
+  category?: { name: string } | null;
+};
 type MissionCard = DashboardMissionCard;
 type MissionHistory = MissionHistoryItem;
 
@@ -267,6 +274,9 @@ export default function DashboardClient({
                 {storeRewards.map((reward) => (
                   <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column' }}>
                     <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>{reward.title}</h3>
+                    <div style={{ marginBottom: '0.5rem' }}>
+                      <CategoryBadge name={reward.category?.name} />
+                    </div>
                     <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} pts</div>
                     <button
                       className="btn btn-secondary"

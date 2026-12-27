@@ -1,8 +1,11 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { randomBytes, scryptSync } from 'node:crypto';
 import Database from 'better-sqlite3';
+
+const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 const INIT_MIGRATION = '20261226000000_init';
 
@@ -72,3 +75,12 @@ if (existsSync(dbPath)) {
 
 runPrisma(['migrate', 'deploy']);
 hashLegacyPins(dbPath);
+
+console.log('Seeding default mission and reward categories...');
+const seedResult = spawnSync(process.execPath, [resolve(scriptDir, 'seed-categories.mjs')], {
+  stdio: 'inherit',
+  env: process.env,
+});
+if (seedResult.status !== 0) {
+  process.exit(seedResult.status ?? 1);
+}

@@ -6,6 +6,7 @@ import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
 import { getMissionDateKey } from './dates';
 import { isColorMode, isThemeId } from './theme';
+import { getActiveCategories, resolveCategoryId } from './categories';
 
 function revalidateApp() {
   revalidatePath('/');
@@ -280,6 +281,16 @@ export async function getTransactions(userId?: string) {
 }
 
 // --- Rewards ---
+export async function getMissionCategories() {
+  await requireSession();
+  return getActiveCategories('MISSION');
+}
+
+export async function getRewardCategories() {
+  await requireSession();
+  return getActiveCategories('REWARD');
+}
+
 export async function getRewards(activeOnly = false) {
   const session = await requireSession();
   const onlyActive = session.role === 'PARENT' ? activeOnly : true;
@@ -287,11 +298,19 @@ export async function getRewards(activeOnly = false) {
   return prisma.reward.findMany({
     where: onlyActive ? { isActive: true } : undefined,
     orderBy: { pointsCost: 'asc' },
-    include: { proposedBy: true },
+    include: {
+      proposedBy: true,
+      category: { select: { id: true, name: true, defaultPoints: true } },
+    },
   });
 }
 
-export async function createReward(data: { title: string; pointsCost: number; imageUrl?: string }) {
+export async function createReward(data: {
+  title: string;
+  pointsCost: number;
+  imageUrl?: string;
+  categoryId?: string | null;
+}) {
   await requireParent();
   const title = data.title.trim();
   if (!title) throw new Error('Title is required');
@@ -299,17 +318,55 @@ export async function createReward(data: { title: string; pointsCost: number; im
     throw new Error('Points cost must be greater than 0');
   }
 
+  const categoryId = await resolveCategoryId(data.categoryId, 'REWARD');
+
   await prisma.reward.create({
     data: {
       title,
       pointsCost: data.pointsCost,
       imageUrl: data.imageUrl,
+      categoryId,
     },
   });
   revalidateApp();
 }
 
-export async function proposeReward(data: { title: string; pointsCost: number }) {
+export async function updateReward(data: {
+  id: string;
+  title: string;
+  pointsCost: number;
+  categoryId?: string | null;
+}) {
+  await requireParent();
+  if (!data.id?.trim()) throw new Error('Reward is required');
+
+  const reward = await prisma.reward.findUnique({ where: { id: data.id } });
+  if (!reward) throw new Error('Reward not found');
+
+  const title = data.title.trim();
+  if (!title) throw new Error('Title is required');
+  if (!Number.isInteger(data.pointsCost) || data.pointsCost <= 0) {
+    throw new Error('Points cost must be greater than 0');
+  }
+
+  const categoryId = await resolveCategoryId(data.categoryId, 'REWARD', reward.categoryId);
+
+  await prisma.reward.update({
+    where: { id: reward.id },
+    data: {
+      title,
+      pointsCost: data.pointsCost,
+      categoryId,
+    },
+  });
+  revalidateApp();
+}
+
+export async function proposeReward(data: {
+  title: string;
+  pointsCost: number;
+  categoryId?: string | null;
+}) {
   const child = await requireChild();
   const title = data.title.trim();
   if (!title) throw new Error('Title is required');
@@ -317,12 +374,15 @@ export async function proposeReward(data: { title: string; pointsCost: number })
     throw new Error('Points cost must be greater than 0');
   }
 
+  const categoryId = await resolveCategoryId(data.categoryId, 'REWARD');
+
   await prisma.reward.create({
     data: {
       title,
       pointsCost: data.pointsCost,
       isActive: false,
       proposedById: child.id,
+      categoryId,
     },
   });
   revalidateApp();
@@ -515,6 +575,7 @@ type MissionDetailsInput = {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId?: string | null;
+  categoryId?: string | null;
 };
 
 function parseMissionDetails(data: MissionDetailsInput) {
@@ -534,16 +595,18 @@ function parseMissionDetails(data: MissionDetailsInput) {
     points: data.points,
     frequency: data.frequency,
     assignedUserId: data.assignedUserId || null,
+    categoryId: data.categoryId || null,
   };
 }
 
 async function saveMissionDetails(
-  mission: { id: string; createdById: string | null },
+  mission: { id: string; createdById: string | null; categoryId: string | null },
   data: MissionDetailsInput,
   extra?: { isActive?: boolean },
 ) {
   const details = parseMissionDetails(data);
   await assertAssignableUser(details.assignedUserId, mission.createdById);
+  const categoryId = await resolveCategoryId(details.categoryId, 'MISSION', mission.categoryId);
 
   if (extra?.isActive !== undefined && typeof extra.isActive !== 'boolean') {
     throw new Error('Active status must be true or false');
@@ -559,6 +622,7 @@ async function saveMissionDetails(
       points: details.points,
       frequency: details.frequency,
       assignedUserId: details.assignedUserId,
+      categoryId,
       ...(typeof extra?.isActive === 'boolean' ? { isActive: extra.isActive } : {}),
     },
   });
@@ -603,6 +667,7 @@ export async function getMissions() {
     include: {
       assignedUser: true,
       createdBy: true,
+      category: { select: { id: true, name: true, defaultPoints: true } },
       submissions: { select: { status: true, round: true } },
     },
     orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
@@ -620,11 +685,13 @@ export async function createMission(data: {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId?: string | null;
+  categoryId?: string | null;
 }) {
   const session = await requireSession();
   const details = parseMissionDetails(data);
 
   await assertAssignableUser(details.assignedUserId, session.id);
+  const categoryId = await resolveCategoryId(details.categoryId, 'MISSION');
 
   await prisma.mission.create({
     data: {
@@ -634,6 +701,7 @@ export async function createMission(data: {
       frequency: details.frequency,
       assignedUserId: details.assignedUserId,
       createdById: session.id,
+      categoryId,
     },
   });
 
@@ -647,6 +715,7 @@ export async function updateMission(data: {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId?: string | null;
+  categoryId?: string | null;
   isActive?: boolean;
 }) {
   await requireParent();
@@ -667,6 +736,7 @@ export async function updateOwnMission(data: {
   points: number;
   frequency: 'ONE_TIME' | 'DAILY';
   assignedUserId?: string | null;
+  categoryId?: string | null;
 }) {
   const session = await requireSession();
   if (!data.id?.trim()) throw new Error('Mission is required');
@@ -831,7 +901,11 @@ export async function getMyMissions() {
       createdById: { not: session.id },
       OR: [{ assignedUserId: null }, { assignedUserId: session.id }],
     },
-    include: { createdBy: true, assignedUser: true },
+    include: {
+      createdBy: true,
+      assignedUser: true,
+      category: { select: { id: true, name: true } },
+    },
     orderBy: [{ frequency: 'asc' }, { title: 'asc' }],
   });
 
