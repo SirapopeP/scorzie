@@ -7,6 +7,8 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "node --experimental-strip-types --test src/lib/viewport.test.ts",
+    "test:viewport-html": "node scripts/verify-viewport-html.mjs",
     "db:migrate": "node scripts/prepare-db.mjs",
     "postinstall": "prisma generate"
   },
