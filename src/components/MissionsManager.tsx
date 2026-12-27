@@ -14,6 +14,7 @@ import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
 import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type FamilyMember = { id: string; name: string; role: string };
 type Mission = {
@@ -227,6 +228,7 @@ export default function MissionsManager({
   heading?: string;
 }) {
   const { dict, t, getErrorMessage } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
   const [createForm, setCreateForm] = useState(emptyForm);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -261,6 +263,7 @@ export default function MissionsManager({
         categoryId: createForm.categoryId || null,
       });
       setCreateForm(emptyForm);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -283,6 +286,7 @@ export default function MissionsManager({
         categoryId: editForm.categoryId || null,
       });
       resetEdit();
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -306,6 +310,7 @@ export default function MissionsManager({
         isActive: editForm.isActive,
       });
       resetEdit();
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -421,6 +426,7 @@ export default function MissionsManager({
                     onClick={async () => {
                       try {
                         await reopenMission(mission.id);
+                        refreshAfterMutation();
                       } catch (err) {
                         setError(getErrorMessage(err));
                       }
@@ -431,7 +437,14 @@ export default function MissionsManager({
                 )}
                 <button
                   className={`btn ${mission.isActive ? 'btn-danger' : 'btn-secondary'}`}
-                  onClick={() => toggleMissionActive(mission.id, !mission.isActive)}
+                  onClick={async () => {
+                    try {
+                      await toggleMissionActive(mission.id, !mission.isActive);
+                      refreshAfterMutation();
+                    } catch (err) {
+                      setError(getErrorMessage(err));
+                    }
+                  }}
                 >
                   {mission.isActive ? dict.missions.deactivate : dict.missions.activate}
                 </button>
@@ -441,6 +454,7 @@ export default function MissionsManager({
                     if (confirm(dict.missions.deleteConfirm)) {
                       try {
                         await deleteMission(mission.id);
+                        refreshAfterMutation();
                       } catch (err) {
                         setError(getErrorMessage(err));
                       }

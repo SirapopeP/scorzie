@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createFamilyMember, deleteFamilyMember, updateFamilyMember } from '@/lib/actions';
 import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type Member = {
   id: string;
@@ -14,6 +15,7 @@ type Member = {
 
 export default function FamilyClient({ members }: { members: Member[] }) {
   const { dict, t, getErrorMessage } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
   const [name, setName] = useState('');
   const [role, setRole] = useState<'PARENT' | 'CHILD'>('CHILD');
   const [pin, setPin] = useState('');
@@ -33,6 +35,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       setName('');
       setPin('');
       setRole('CHILD');
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -54,6 +57,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       setEditing(null);
       setEditPin('');
       setClearPin(false);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -132,6 +136,7 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                   if (confirm(t(dict.family.deleteConfirm, { name: member.name }))) {
                     try {
                       await deleteFamilyMember(member.id);
+                      refreshAfterMutation();
                     } catch (err) {
                       setError(getErrorMessage(err));
                     }

@@ -256,9 +256,10 @@ describe('overview awarded points and backfill', { concurrency: 1 }, () => {
       sort: 'date-desc',
       page: 1,
     });
-    const legacyDaily = history.items.find((item) => item.id === legacyDailySubmissionId);
-    const stored = history.items.find((item) => item.id === storedSubmissionId);
-    const oneTime = history.items.find((item) => item.mission.title === 'Clean room');
+    const missionItems = history.items.filter((item) => item.kind === 'mission');
+    const legacyDaily = missionItems.find((item) => item.id === legacyDailySubmissionId);
+    const stored = missionItems.find((item) => item.id === storedSubmissionId);
+    const oneTime = missionItems.find((item) => item.mission.title === 'Clean room');
 
     assert.equal(legacyDaily?.awardedPoints, 5);
     assert.equal(oneTime?.awardedPoints, 5);
@@ -276,7 +277,7 @@ describe('overview awarded points and backfill', { concurrency: 1 }, () => {
       page: 1,
     });
     assert.deepEqual(
-      sortedDesc.items.map((item) => item.awardedPoints),
+      sortedDesc.items.map((item) => (item.kind === 'mission' ? item.awardedPoints : null)),
       [7, 5, 5],
     );
 
@@ -291,7 +292,7 @@ describe('overview awarded points and backfill', { concurrency: 1 }, () => {
       page: 1,
     });
     assert.deepEqual(
-      sortedAsc.items.map((item) => item.awardedPoints),
+      sortedAsc.items.map((item) => (item.kind === 'mission' ? item.awardedPoints : null)),
       [5, 5, 7],
     );
 
@@ -326,8 +327,8 @@ describe('overview awarded points and backfill', { concurrency: 1 }, () => {
       sort: 'date-desc',
       page: 1,
     });
-    const stored = history.items.find((item) => item.id === storedSubmissionId);
-    assert.equal(stored?.awardedPoints, 7);
+    const stored = history.items.find((item) => item.kind === 'mission' && item.id === storedSubmissionId);
+    assert.equal(stored?.kind === 'mission' ? stored.awardedPoints : null, 7);
   });
 
   it('backfills awardedPoints from the matching transaction without touching balances', async () => {

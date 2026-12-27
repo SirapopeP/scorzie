@@ -24,12 +24,24 @@ function isFormField(element: Element | null) {
   return element.isContentEditable;
 }
 
+const RECENT_TYPING_MS = 2000;
+let lastTypedAt = 0;
+
+function markTyped() {
+  lastTypedAt = Date.now();
+}
+
 function isUserBusy() {
   if (document.querySelector('.modal-overlay, dialog[open], [role="dialog"]')) {
     return true;
   }
 
-  return isFormField(document.activeElement);
+  if (!isFormField(document.activeElement)) {
+    return false;
+  }
+
+  // A focused field after submit should not block live updates forever.
+  return Date.now() - lastTypedAt < RECENT_TYPING_MS;
 }
 
 export default function SmartPolling() {
@@ -185,6 +197,8 @@ export default function SmartPolling() {
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
     document.addEventListener('focusout', handleInteractionEnd);
+    document.addEventListener('input', markTyped);
+    document.addEventListener('keydown', markTyped);
 
     const observer = new MutationObserver(() => {
       applyRefreshIfReady();
@@ -206,6 +220,8 @@ export default function SmartPolling() {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       document.removeEventListener('focusout', handleInteractionEnd);
+      document.removeEventListener('input', markTyped);
+      document.removeEventListener('keydown', markTyped);
     };
   }, [router]);
 

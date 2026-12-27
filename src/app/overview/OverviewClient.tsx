@@ -8,6 +8,8 @@ import { getFamilyWeekday } from '@/lib/dates';
 import {
   HISTORY_PAGE_SIZE,
   shiftMonthKey,
+  type DayMemberSummary,
+  type FamilyHistoryItem,
   type FamilyHistoryResult,
   type FamilyOverviewData,
   type HistorySort,
@@ -15,7 +17,7 @@ import {
   type OverviewMember,
 } from '@/lib/overview-shared';
 
-type ChartMetric = 'points' | 'completed';
+type ChartMetric = 'points' | 'completed' | 'spent';
 
 function niceChartMax(value: number) {
   if (value <= 4) return 4;
@@ -23,15 +25,22 @@ function niceChartMax(value: number) {
   return Math.ceil(value / magnitude) * magnitude;
 }
 
-function memberHasPastActivity(summary: FamilyOverviewData['days'][number]['members'][number]) {
-  return summary.pointsEarned > 0 || summary.oneTimeCompleted > 0 || summary.dailyCompleted > 0;
+function memberHasPastActivity(summary: DayMemberSummary) {
+  return (
+    summary.pointsEarned > 0 ||
+    summary.pointsSpent > 0 ||
+    summary.redemptionsCount > 0 ||
+    summary.oneTimeCompleted > 0 ||
+    summary.dailyCompleted > 0
+  );
 }
 
-function memberHasTodayActivity(summary: FamilyOverviewData['days'][number]['members'][number]) {
+function memberHasTodayActivity(summary: DayMemberSummary) {
   return memberHasPastActivity(summary) || summary.dailyTotal > 0;
 }
 
-function historyStatusDate(item: FamilyHistoryResult['items'][number]) {
+function historyStatusDate(item: FamilyHistoryItem) {
+  if (item.kind === 'reward') return item.timestamp;
   if (item.status === 'PENDING') return item.submittedAt;
   return item.reviewedAt ?? item.submittedAt;
 }
@@ -59,6 +68,16 @@ function buildQuery(filters: OverviewFilters, patch: Partial<OverviewFilters>, r
   if (next.sort !== 'date-desc') params.set('sort', next.sort);
   if (next.page > 1) params.set('page', String(next.page));
   return params.toString();
+}
+
+function chartMetricValue(
+  day: FamilyOverviewData['dailyTrend'][number],
+  memberId: string,
+  metric: ChartMetric,
+) {
+  if (metric === 'spent') return day.spentByUser[memberId] ?? 0;
+  if (metric === 'completed') return day.completedByUser[memberId] ?? 0;
+  return day.pointsByUser[memberId] ?? 0;
 }
 
 function BarChart({
@@ -115,11 +134,7 @@ function DailyTrendChart({
     return {
       member,
       color: memberColor(memberIndex),
-      values: overview.dailyTrend.map((day) =>
-        metric === 'points'
-          ? day.pointsByUser[member.id] ?? 0
-          : day.completedByUser[member.id] ?? 0,
-      ),
+      values: overview.dailyTrend.map((day) => chartMetricValue(day, member.id, metric)),
     };
   });
 
@@ -149,6 +164,13 @@ function DailyTrendChart({
     return overview.dailyTrend[index]?.dateKey ?? null;
   };
 
+  const chartAria =
+    metric === 'spent'
+      ? dict.overview.chartSpentAria
+      : metric === 'completed'
+        ? dict.overview.chartCompletedAria
+        : dict.overview.chartPointsAria;
+
   return (
     <div className="overview-chart-interactive">
       <svg
@@ -156,7 +178,7 @@ function DailyTrendChart({
         viewBox={`0 0 ${width} ${height}`}
         role="img"
         tabIndex={0}
-        aria-label={metric === 'points' ? dict.overview.chartPointsAria : dict.overview.chartCompletedAria}
+        aria-label={chartAria}
         onMouseLeave={() => setActiveDateKey(null)}
         onMouseMove={(event) => {
           setActiveDateKey(pickDateFromClientX(event.clientX, event.currentTarget.getBoundingClientRect()));
@@ -265,7 +287,8 @@ function DailyTrendChart({
               <div key={member.id} className="overview-chart-tooltip-row">
                 <span className="overview-member-dot" style={{ background: memberColor(memberIndex) }} />
                 <span>{member.name}</span>
-                <span>+{activeDay.pointsByUser[member.id] ?? 0} {dict.common.pts}</span>
+                <span className="status-points-approved">+{activeDay.pointsByUser[member.id] ?? 0} {dict.common.pts}</span>
+                <span className="status-points-spent">-{activeDay.spentByUser[member.id] ?? 0} {dict.common.pts}</span>
                 <span>
                   {completed}{' '}
                   {completed === 1 ? dict.overview.missionSingular : dict.overview.missionPlural}
@@ -274,6 +297,43 @@ function DailyTrendChart({
             );
           })}
         </div>
+      )}
+    </div>
+  );
+}
+
+function DayMemberActivity({
+  summary,
+  memberName,
+  showName,
+  compact,
+}: {
+  summary: DayMemberSummary;
+  memberName: string | undefined;
+  showName: boolean;
+  compact: boolean;
+}) {
+  const { dict, t } = useI18n();
+
+  return (
+    <div className={compact ? 'overview-calendar-member' : 'overview-calendar-list-member'}>
+      {showName && <strong>{memberName}</strong>}
+      {summary.pointsEarned > 0 && (
+        <span className="status-points-approved">+{summary.pointsEarned} {dict.common.pts}</span>
+      )}
+      {summary.pointsSpent > 0 && (
+        <span className="status-points-spent">-{summary.pointsSpent} {dict.common.pts}</span>
+      )}
+      {summary.oneTimeCompleted > 0 && (
+        <span>{t(dict.overview.oneTimeCount, { count: summary.oneTimeCompleted })}</span>
+      )}
+      {(summary.dailyTotal > 0 || summary.dailyCompleted > 0) && (
+        <span>
+          {t(dict.overview.dailyProgress, {
+            completed: summary.dailyCompleted,
+            total: summary.dailyTotal,
+          })}
+        </span>
       )}
     </div>
   );
@@ -292,9 +352,7 @@ export default function OverviewClient({
   const router = useRouter();
   const pathname = usePathname();
   const [chartMetric, setChartMetric] = useState<ChartMetric>('points');
-  const [enabledMemberIds, setEnabledMemberIds] = useState<string[]>(() =>
-    overview.members.map((member) => member.id),
-  );
+  const [hiddenMemberIds, setHiddenMemberIds] = useState<string[]>([]);
 
   const weekdays = [
     dict.overview.weekdayMon,
@@ -310,19 +368,27 @@ export default function OverviewClient({
     if (status === 'APPROVED') return dict.overview.approved;
     if (status === 'REJECTED') return dict.overview.rejected;
     if (status === 'PENDING') return dict.overview.pending;
+    if (status === 'USED') return dict.overview.used;
     return status;
   };
 
+  const enabledMemberIds = useMemo(
+    () => overview.members.map((member) => member.id).filter((id) => !hiddenMemberIds.includes(id)),
+    [hiddenMemberIds, overview.members],
+  );
   const enabledMemberIdSet = useMemo(() => new Set(enabledMemberIds), [enabledMemberIds]);
   const hiddenMemberCount = overview.members.length - enabledMemberIds.length;
 
   const toggleMember = (memberId: string) => {
-    setEnabledMemberIds((current) => {
-      if (current.includes(memberId)) {
-        if (current.length === 1) return current;
-        return current.filter((id) => id !== memberId);
+    setHiddenMemberIds((current) => {
+      const visibleIds = overview.members
+        .map((member) => member.id)
+        .filter((id) => !current.includes(id));
+      if (visibleIds.includes(memberId)) {
+        if (visibleIds.length === 1) return current;
+        return [...current, memberId];
       }
-      return [...current, memberId];
+      return current.filter((id) => id !== memberId);
     });
   };
 
@@ -341,6 +407,12 @@ export default function OverviewClient({
   };
 
   const leadingEmptyDays = mondayFirstOffset(overview.month);
+  const chartHeading =
+    chartMetric === 'spent'
+      ? dict.overview.dailyPointsSpent
+      : chartMetric === 'completed'
+        ? dict.overview.dailyCompletedMissions
+        : dict.overview.dailyPointsEarned;
 
   return (
     <div className="overview-page">
@@ -386,7 +458,7 @@ export default function OverviewClient({
             <button
               type="button"
               className="btn btn-outline"
-              onClick={() => setEnabledMemberIds(overview.members.map((member) => member.id))}
+              onClick={() => setHiddenMemberIds([])}
             >
               {dict.overview.showAll}
             </button>
@@ -413,7 +485,7 @@ export default function OverviewClient({
         </article>
         <article className="glass-panel overview-chart-card overview-chart-wide">
           <div className="overview-section-heading">
-            <h2>{chartMetric === 'points' ? dict.overview.dailyPointsEarned : dict.overview.dailyCompletedMissions}</h2>
+            <h2>{chartHeading}</h2>
             <div className="overview-metric-toggle" role="group" aria-label={dict.overview.graphMetric}>
               <button
                 type="button"
@@ -430,6 +502,14 @@ export default function OverviewClient({
                 onClick={() => setChartMetric('completed')}
               >
                 {dict.overview.completedMissions}
+              </button>
+              <button
+                type="button"
+                className={`btn ${chartMetric === 'spent' ? 'btn-primary' : 'btn-outline'}`}
+                aria-pressed={chartMetric === 'spent'}
+                onClick={() => setChartMetric('spent')}
+              >
+                {dict.overview.pointsSpent}
               </button>
             </div>
             <span className="text-muted">{formatMonthLabel(overview.month)}</span>
@@ -543,23 +623,13 @@ export default function OverviewClient({
                     .map((summary) => {
                       const member = overview.members.find((item) => item.id === summary.userId);
                       return (
-                        <div key={summary.userId} className="overview-calendar-member">
-                          {visibleMembers.length > 1 && <strong>{member?.name}</strong>}
-                          {summary.pointsEarned > 0 && (
-                            <span className="status-points-approved">+{summary.pointsEarned} {dict.common.pts}</span>
-                          )}
-                          {summary.oneTimeCompleted > 0 && (
-                            <span>{t(dict.overview.oneTimeCount, { count: summary.oneTimeCompleted })}</span>
-                          )}
-                          {(summary.dailyTotal > 0 || summary.dailyCompleted > 0) && (
-                            <span>
-                              {t(dict.overview.dailyProgress, {
-                                completed: summary.dailyCompleted,
-                                total: summary.dailyTotal,
-                              })}
-                            </span>
-                          )}
-                        </div>
+                        <DayMemberActivity
+                          key={summary.userId}
+                          summary={summary}
+                          memberName={member?.name}
+                          showName={visibleMembers.length > 1}
+                          compact
+                        />
                       );
                     })}
               </button>
@@ -591,23 +661,13 @@ export default function OverviewClient({
                     .map((summary) => {
                       const member = overview.members.find((item) => item.id === summary.userId);
                       return (
-                        <div key={summary.userId} className="overview-calendar-list-member">
-                          <strong>{member?.name}</strong>
-                          {summary.pointsEarned > 0 && (
-                            <span className="status-points-approved">+{summary.pointsEarned} {dict.common.pts}</span>
-                          )}
-                          {summary.oneTimeCompleted > 0 && (
-                            <span>{t(dict.overview.oneTimeCount, { count: summary.oneTimeCompleted })}</span>
-                          )}
-                          {(summary.dailyTotal > 0 || summary.dailyCompleted > 0) && (
-                            <span>
-                              {t(dict.overview.dailyProgress, {
-                                completed: summary.dailyCompleted,
-                                total: summary.dailyTotal,
-                              })}
-                            </span>
-                          )}
-                        </div>
+                        <DayMemberActivity
+                          key={summary.userId}
+                          summary={summary}
+                          memberName={member?.name}
+                          showName
+                          compact={false}
+                        />
                       );
                     })}
               </button>
@@ -668,18 +728,20 @@ export default function OverviewClient({
               <option value="APPROVED">{dict.overview.approved}</option>
               <option value="PENDING">{dict.overview.pending}</option>
               <option value="REJECTED">{dict.overview.rejected}</option>
+              <option value="USED">{dict.overview.used}</option>
             </select>
           </label>
           <label>
-            {dict.overview.missionType}
+            {dict.overview.type}
             <select
               className="input-field"
               value={filters.missionType}
               onChange={(event) => navigate({ missionType: event.target.value as OverviewFilters['missionType'] })}
             >
               <option value="ALL">{dict.overview.all}</option>
-              <option value="DAILY">{dict.common.daily}</option>
-              <option value="ONE_TIME">{dict.common.oneTime}</option>
+              <option value="DAILY">{dict.overview.dailyMission}</option>
+              <option value="ONE_TIME">{dict.overview.oneTimeMission}</option>
+              <option value="REWARD">{dict.overview.reward}</option>
             </select>
           </label>
           <label>
@@ -699,30 +761,55 @@ export default function OverviewClient({
 
         <div className="overview-history-list">
           {history.items.length === 0 && <p className="text-muted">{dict.overview.noMatchingActivity}</p>}
-          {history.items.map((item) => (
-            <article key={item.id} className="overview-history-item">
-              <div>
-                <strong>{item.mission.title}</strong>
-                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
-                  {item.user.name} · {formatDateTime(historyStatusDate(item))}
-                </div>
-                {item.mission.frequency === 'ONE_TIME' && (
-                  <div className="text-muted" style={{ fontSize: '0.8rem' }}>
-                    {t(dict.common.round, { round: item.round })}
+          {history.items.map((item) => {
+            if (item.kind === 'reward') {
+              return (
+                <article key={`reward-${item.id}`} className="overview-history-item">
+                  <div>
+                    <strong>{item.reward.title}</strong>
+                    <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                      {item.user.name} · {formatDateTime(historyStatusDate(item))}
+                    </div>
                   </div>
-                )}
-              </div>
-              <div className="overview-history-meta">
-                <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
-                  {item.mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
-                </span>
-                <StatusBadge status={item.status} label={historyStatusLabel(item.status)} />
-                {item.status === 'APPROVED' && item.awardedPoints != null && (
-                  <div className="status-points-approved">+{item.awardedPoints} {dict.common.pts}</div>
-                )}
-              </div>
-            </article>
-          ))}
+                  <div className="overview-history-meta">
+                    <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
+                      {dict.overview.reward}
+                    </span>
+                    <StatusBadge status={item.displayStatus} label={historyStatusLabel(item.displayStatus)} />
+                    <div className={item.refunded ? 'status-points-refunded' : 'status-points-spent'}>
+                      -{item.pointsCost} {dict.common.pts}
+                      {item.refunded ? ` · ${dict.overview.refunded}` : ''}
+                    </div>
+                  </div>
+                </article>
+              );
+            }
+
+            return (
+              <article key={`mission-${item.id}`} className="overview-history-item">
+                <div>
+                  <strong>{item.mission.title}</strong>
+                  <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                    {item.user.name} · {formatDateTime(historyStatusDate(item))}
+                  </div>
+                  {item.mission.frequency === 'ONE_TIME' && (
+                    <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                      {t(dict.common.round, { round: item.round })}
+                    </div>
+                  )}
+                </div>
+                <div className="overview-history-meta">
+                  <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
+                    {item.mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
+                  </span>
+                  <StatusBadge status={item.status} label={historyStatusLabel(item.status)} />
+                  {item.status === 'APPROVED' && item.awardedPoints != null && (
+                    <div className="status-points-approved">+{item.awardedPoints} {dict.common.pts}</div>
+                  )}
+                </div>
+              </article>
+            );
+          })}
         </div>
 
         <div className="overview-pagination">

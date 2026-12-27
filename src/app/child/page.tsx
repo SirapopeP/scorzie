@@ -3,6 +3,8 @@ import { getRewards, getTransactions, getRedemptions, getMyMissions, getPendingM
 import ChildDashboardClient from './DashboardClient';
 import { redirect } from 'next/navigation';
 
+export const dynamic = 'force-dynamic';
+
 export default async function ChildDashboard() {
   const session = await getSession();
 

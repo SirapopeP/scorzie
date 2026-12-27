@@ -1,6 +1,6 @@
 'use server';
 
-import { revalidatePath } from 'next/cache';
+import { refresh, revalidatePath } from 'next/cache';
 import { prisma } from './prisma';
 import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
@@ -22,6 +22,7 @@ import {
 
 function revalidateApp() {
   invalidateSyncVersion();
+  revalidatePath('/', 'layout');
   revalidatePath('/');
   revalidatePath('/parent');
   revalidatePath('/parent/rewards');
@@ -30,6 +31,9 @@ function revalidateApp() {
   revalidatePath('/child');
   revalidatePath('/child/missions');
   revalidatePath('/overview');
+  // Prisma/SQLite reads sit outside the fetch cache, so revalidatePath alone
+  // does not always ship a fresh RSC payload for the current route.
+  refresh();
 }
 
 function normalizeOptionalText(value?: string | null) {
@@ -51,10 +55,7 @@ export async function updateThemePreference(data: { theme: string; colorMode: st
     },
   });
 
-  invalidateSyncVersion();
-  revalidatePath('/');
-  revalidatePath('/parent');
-  revalidatePath('/child');
+  revalidateApp();
 }
 
 // --- Users ---
@@ -232,7 +233,7 @@ export async function createTag(data: { name: string; type: 'EARN' | 'SPEND' }) 
   const name = data.name.trim();
   if (!name) throw new Error('Tag name is required');
   const tag = await prisma.tag.create({ data: { name, type: data.type } });
-  invalidateSyncVersion();
+  revalidateApp();
   return tag;
 }
 

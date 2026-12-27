@@ -7,6 +7,7 @@ import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
 import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
+import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
 type Reward = {
   id: string;
@@ -54,6 +55,7 @@ export default function RewardsClient({
   categories: CategoryOption[];
 }) {
   const { dict, t, getErrorMessage } = useI18n();
+  const refreshAfterMutation = useRefreshAfterMutation();
   const [createForm, setCreateForm] = useState(emptyForm);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -88,6 +90,7 @@ export default function RewardsClient({
         categoryId: createForm.categoryId || null,
       });
       setCreateForm(emptyForm);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -108,6 +111,7 @@ export default function RewardsClient({
       });
       setEditingId(null);
       setEditForm(emptyForm);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -118,6 +122,7 @@ export default function RewardsClient({
     setError('');
     try {
       await toggleRewardActive(id, !current);
+      refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
     }
@@ -128,6 +133,7 @@ export default function RewardsClient({
       setError('');
       try {
         await deleteReward(id);
+        refreshAfterMutation();
       } catch (err) {
         setError(getErrorMessage(err));
       }
