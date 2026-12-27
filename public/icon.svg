@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="KidRewards gold star coin">
+  <defs>
+    <linearGradient id="std-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0C3F3C"/>
+      <stop offset="46%" stop-color="#1A6B62"/>
+      <stop offset="100%" stop-color="#8A4E12"/>
+    </linearGradient>
+    <radialGradient id="std-glow" cx="50%" cy="42%" r="52%">
+      <stop offset="0%" stop-color="#F6DE86" stop-opacity="0.42"/>
+      <stop offset="58%" stop-color="#D4A017" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#D4A017" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="std-vignette" cx="50%" cy="50%" r="72%">
+      <stop offset="62%" stop-color="#000000" stop-opacity="0"/>
+      <stop offset="100%" stop-color="#041614" stop-opacity="0.28"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#std-bg)"/>
+  <circle cx="256" cy="225.28" r="215.04" fill="url(#std-glow)"/>
+  
+    <defs>
+      <radialGradient id="std-coin-face" cx="34%" cy="28%" r="72%">
+        <stop offset="0%" stop-color="#FFF6C8"/>
+        <stop offset="28%" stop-color="#F3D36A"/>
+        <stop offset="62%" stop-color="#D4A017"/>
+        <stop offset="100%" stop-color="#8C5A0C"/>
+      </radialGradient>
+      <linearGradient id="std-coin-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#FFF1B0"/>
+        <stop offset="45%" stop-color="#C9921A"/>
+        <stop offset="100%" stop-color="#7A4A08"/>
+      </linearGradient>
+      <radialGradient id="std-coin-highlight" cx="32%" cy="26%" r="42%">
+        <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.55"/>
+        <stop offset="55%" stop-color="#FFFFFF" stop-opacity="0.08"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="std-coin-shadow" x="-20%" y="-20%" width="140%" height="150%">
+        <feDropShadow dx="0" dy="38.76" stdDeviation="31.01" flood-color="#3A2206" flood-opacity="0.38"/>
+      </filter>
+    </defs>
+    <g filter="url(#std-coin-shadow)">
+      <ellipse cx="256" cy="289.2780206185567" rx="178.30927835051546" ry="38.76288659793814" fill="#3A2206" opacity="0.22"/>
+      <circle cx="256" cy="262.144" r="188" fill="url(#std-coin-rim)"/>
+      <circle cx="256" cy="262.144" r="168.61855670103094" fill="url(#std-coin-face)"/>
+      <circle cx="256" cy="262.144" r="149.23711340206185" fill="none" stroke="#F8E7A0" stroke-width="6.202061855670103" opacity="0.85"/>
+      <circle cx="256" cy="262.144" r="140.3216494845361" fill="none" stroke="#9A6410" stroke-width="4.263917525773196" opacity="0.55"/>
+      <polygon points="256.00,188.11 275.14,241.23 331.57,243.02 286.97,277.63 302.71,331.86 256.00,300.13 209.29,331.86 225.03,277.63 180.43,243.02 236.86,241.23" fill="#7A4E0C" opacity="0.45"/>
+      <polygon points="256.00,182.68 275.14,235.80 331.57,237.59 286.97,272.21 302.71,326.43 256.00,294.70 209.29,326.43 225.03,272.21 180.43,237.59 236.86,235.80" fill="#F6DE86" stroke="#B07A12" stroke-width="4.263917525773196" stroke-linejoin="round"/>
+      <polygon points="250.57,212.53 261.05,241.52 291.86,242.53 267.53,261.45 276.09,291.06 250.57,273.77 225.05,291.06 233.61,261.45 209.28,242.53 240.09,241.52" fill="#FFF6C4" opacity="0.55"/>
+      <circle cx="256" cy="262.144" r="168.61855670103094" fill="url(#std-coin-highlight)"/>
+    </g>
+  
+  <rect width="512" height="512" fill="url(#std-vignette)"/>
+</svg>
