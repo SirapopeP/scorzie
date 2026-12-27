@@ -15,6 +15,7 @@ import MissionHistoryList, { type MissionHistoryItem } from '@/components/Missio
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
 import CategoryBadge from '@/components/CategoryBadge';
+import { useI18n } from '@/components/I18nProvider';
 
 type User = { id: string; name: string; pointsBalance: number; role?: string };
 type Tag = { id: string; name: string; type: string };
@@ -49,19 +50,10 @@ type Reward = {
   title: string;
   pointsCost: number;
   isActive: boolean;
-  category?: { name: string } | null;
+  category?: { slug?: string; name: string } | null;
 };
 type MissionCard = DashboardMissionCard;
 type MissionHistory = MissionHistoryItem;
-
-function formatDateTime(value: Date | string) {
-  return new Date(value).toLocaleString('en-GB');
-}
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong';
-}
 
 export default function DashboardClient({
   currentUser,
@@ -92,6 +84,7 @@ export default function DashboardClient({
   myTransactions: Transaction[];
   storeRewards: Reward[];
 }) {
+  const { dict, t, getErrorMessage, formatDateTime, formatDate } = useI18n();
   const [tab, setTab] = useState<'mine' | 'admin'>('mine');
   const [selectedMember, setSelectedMember] = useState<User | null>(null);
   const [amount, setAmount] = useState<number>(0);
@@ -190,13 +183,13 @@ export default function DashboardClient({
 
   return (
     <div>
-      <h1 style={{ marginBottom: '1rem' }}>Parent Dashboard</h1>
+      <h1 style={{ marginBottom: '1rem' }}>{dict.dashboard.parentTitle}</h1>
       <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
         <button className={`btn ${tab === 'mine' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('mine')}>
-          My Points & Rewards
+          {dict.dashboard.myPointsAndRewards}
         </button>
         <button className={`btn ${tab === 'admin' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('admin')}>
-          Family Admin
+          {dict.dashboard.familyAdmin}
         </button>
       </div>
       {error && (
@@ -213,26 +206,26 @@ export default function DashboardClient({
 
           {ownPendingRedemptions.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
-              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Your Pending Redemptions</h2>
-              <p className="text-muted">Another parent needs to approve these requests.</p>
+              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>{dict.dashboard.yourPendingRedemptions}</h2>
+              <p className="text-muted">{dict.dashboard.anotherParentMustApprove}</p>
               {ownPendingRedemptions.map((redemption) => (
                 <div key={redemption.id} style={{ background: 'var(--panel)', padding: '1rem', borderRadius: '8px', marginTop: '0.75rem' }}>
-                  <strong>{redemption.reward.title}</strong> · {redemption.reward.pointsCost} pts
+                  <strong>{redemption.reward.title}</strong> · {redemption.reward.pointsCost} {dict.common.pts}
                 </div>
               ))}
             </div>
           )}
 
           <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
-            <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>Ready to Use</h2>
+            <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>{dict.dashboard.readyToUse}</h2>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
-              {readyToUseMine.length === 0 && <p className="text-muted">No unused rewards right now.</p>}
+              {readyToUseMine.length === 0 && <p className="text-muted">{dict.dashboard.noUnusedRewards}</p>}
               {readyToUseMine.map((redemption) => (
                 <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
                   <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
-                  <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>Ready to Use</div>
+                  <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>{dict.dashboard.readyToUse}</div>
                   <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
-                    Requested {formatDateTime(redemption.timestamp)}
+                    {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
                   </div>
                 </div>
               ))}
@@ -241,13 +234,13 @@ export default function DashboardClient({
 
           {usedMine.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-              <h2 style={{ marginBottom: '1rem' }}>Used Rewards</h2>
+              <h2 style={{ marginBottom: '1rem' }}>{dict.dashboard.usedRewards}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {usedMine.map((redemption) => (
                   <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                     <strong>{redemption.reward.title}</strong>
                     <div>
-                      <div style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>Used</div>
+                      <div style={{ color: 'var(--text-secondary)', fontWeight: 'bold' }}>{dict.dashboard.used}</div>
                       {redemption.usedAt && (
                         <div className="text-muted" style={{ fontSize: '0.85rem' }}>{formatDateTime(redemption.usedAt)}</div>
                       )}
@@ -268,53 +261,62 @@ export default function DashboardClient({
 
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
             <div>
-              <h2 style={{ marginBottom: '1.5rem' }}>Rewards Store</h2>
+              <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.rewardsStore}</h2>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginBottom: '3rem' }}>
-                {storeRewards.length === 0 && <p className="text-muted">No rewards available yet.</p>}
+                {storeRewards.length === 0 && <p className="text-muted">{dict.dashboard.noRewardsYet}</p>}
                 {storeRewards.map((reward) => (
                   <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column' }}>
                     <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>{reward.title}</h3>
                     <div style={{ marginBottom: '0.5rem' }}>
-                      <CategoryBadge name={reward.category?.name} />
+                      <CategoryBadge category={reward.category} />
                     </div>
-                    <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} pts</div>
+                    <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} {dict.common.pts}</div>
                     <button
                       className="btn btn-secondary"
                       style={{ marginTop: 'auto' }}
                       disabled={currentUser.pointsBalance < reward.pointsCost || redeemingId === reward.id}
                       onClick={() => handleRedeem(reward.id)}
                     >
-                      {redeemingId === reward.id ? 'Requesting...' : 'Redeem'}
+                      {redeemingId === reward.id ? dict.dashboard.requesting : dict.dashboard.redeem}
                     </button>
                   </div>
                 ))}
               </div>
             </div>
             <div>
-              <h2 style={{ marginBottom: '1.5rem' }}>Recent History</h2>
+              <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.recentHistory}</h2>
               <MissionHistoryList submissions={myMissionHistory} />
               {pendingOrRejectedMine.length > 0 && (
                 <div style={{ marginBottom: '2rem' }}>
-                  <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Requests</h3>
+                  <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>{dict.dashboard.requests}</h3>
                   {pendingOrRejectedMine.slice(0, 5).map((redemption) => (
                     <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem', marginBottom: '0.5rem' }}>
                       <strong>{redemption.reward.title}</strong>
                       <div style={{ marginTop: '0.35rem' }}>
-                        <StatusBadge status={redemption.status} />
+                        <StatusBadge
+                          status={redemption.status}
+                          label={
+                            redemption.status === 'APPROVED'
+                              ? dict.dashboard.approved
+                              : redemption.status === 'REJECTED'
+                                ? dict.dashboard.rejected
+                                : dict.dashboard.pending
+                          }
+                        />
                       </div>
                     </div>
                   ))}
                 </div>
               )}
-              <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>Points</h3>
+              <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>{dict.dashboard.pointsHeading}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {myTransactions.length === 0 && <p className="text-muted">No activity yet.</p>}
+                {myTransactions.length === 0 && <p className="text-muted">{dict.common.noActivityYet}</p>}
                 {myTransactions.slice(0, 10).map((tx) => (
                   <div key={tx.id} className="glass-panel" style={{ padding: '1rem', display: 'flex', justifyContent: 'space-between' }}>
                     <div>
-                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || 'Manual'}</div>
+                      <div style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</div>
                       {tx.createdBy && (
-                        <div className="text-muted" style={{ fontSize: '0.8rem' }}>(By {tx.createdBy.name})</div>
+                        <div className="text-muted" style={{ fontSize: '0.8rem' }}>{t(dict.common.byName, { name: tx.createdBy.name })}</div>
                       )}
                     </div>
                     <div className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? undefined : { color: 'var(--danger)', fontWeight: 'bold' }}>
@@ -334,16 +336,20 @@ export default function DashboardClient({
 
           {otherPendingRedemptions.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
-              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>Pending Redemptions</h2>
+              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>{dict.dashboard.pendingRedemptions}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {otherPendingRedemptions.map((redemption) => (
                   <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)', padding: '1rem', borderRadius: '8px' }}>
                     <div>
-                      <strong>{redemption.user.name}</strong> wants to redeem <strong>{redemption.reward.title}</strong> for {redemption.reward.pointsCost} points.
+                      {t(dict.dashboard.wantsToRedeem, {
+                        name: redemption.user.name,
+                        title: redemption.reward.title,
+                        points: redemption.reward.pointsCost,
+                      })}
                     </div>
                     <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button className="btn btn-secondary" onClick={() => handleApprove(redemption.id, true)}>Approve</button>
-                      <button className="btn btn-danger" onClick={() => handleApprove(redemption.id, false)}>Reject</button>
+                      <button className="btn btn-secondary" onClick={() => handleApprove(redemption.id, true)}>{dict.common.approve}</button>
+                      <button className="btn btn-danger" onClick={() => handleApprove(redemption.id, false)}>{dict.common.reject}</button>
                     </div>
                   </div>
                 ))}
@@ -353,17 +359,17 @@ export default function DashboardClient({
 
           {readyToUseRedemptions.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
-              <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>Ready to Use / Unfulfilled Rewards</h2>
+              <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>{dict.dashboard.readyToUseUnfulfilled}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {readyToUseRedemptions.map((redemption) => (
                   <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                     <div>
-                      <strong>{redemption.user.name}</strong> can use <strong>{redemption.reward.title}</strong>
+                      {t(dict.dashboard.canUseReward, { name: redemption.user.name, title: redemption.reward.title })}
                       <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                        Requested {formatDateTime(redemption.timestamp)}
+                        {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
                       </div>
                     </div>
-                    <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>Mark as Used</button>
+                    <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>{dict.dashboard.markAsUsed}</button>
                   </div>
                 ))}
               </div>
@@ -372,7 +378,7 @@ export default function DashboardClient({
 
           {redemptionHistory.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-              <h2 style={{ marginBottom: '1rem' }}>Redemption History</h2>
+              <h2 style={{ marginBottom: '1rem' }}>{dict.dashboard.redemptionHistory}</h2>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                 {redemptionHistory.map((redemption) => {
                   const isUsed = Boolean(redemption.usedAt);
@@ -383,24 +389,24 @@ export default function DashboardClient({
                         <strong>{redemption.user.name}</strong> · {redemption.reward.title}
                         <div style={{ marginTop: '0.35rem' }}>
                           {redemption.status === 'REJECTED' ? (
-                            <StatusBadge status="REJECTED" label="Rejected" />
+                            <StatusBadge status="REJECTED" label={dict.dashboard.rejected} />
                           ) : isUsed ? (
-                            <span className="text-muted" style={{ fontWeight: 700 }}>Used</span>
+                            <span className="text-muted" style={{ fontWeight: 700 }}>{dict.dashboard.used}</span>
                           ) : (
-                            <StatusBadge status="APPROVED" label="Ready to Use" />
+                            <StatusBadge status="APPROVED" label={dict.dashboard.readyToUse} />
                           )}
                         </div>
                         <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
-                          Requested {formatDateTime(redemption.timestamp)}
-                          {isUsed && redemption.usedAt ? ` · Used ${formatDateTime(redemption.usedAt)}` : ''}
-                          {isUsed && redemption.usedBy ? ` by ${redemption.usedBy.name}` : ''}
+                          {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
+                          {isUsed && redemption.usedAt ? ` · ${t(dict.dashboard.usedAt, { datetime: formatDateTime(redemption.usedAt) })}` : ''}
+                          {isUsed && redemption.usedBy ? t(dict.dashboard.usedBy, { name: redemption.usedBy.name }) : ''}
                         </div>
                       </div>
                       {redemption.status === 'APPROVED' && isUsed && (
-                        <button className="btn btn-outline" onClick={() => handleUndoUsed(redemption.id)}>Undo</button>
+                        <button className="btn btn-outline" onClick={() => handleUndoUsed(redemption.id)}>{dict.dashboard.undo}</button>
                       )}
                       {redemption.status === 'APPROVED' && !isUsed && (
-                        <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>Mark as Used</button>
+                        <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>{dict.dashboard.markAsUsed}</button>
                       )}
                     </div>
                   );
@@ -413,23 +419,23 @@ export default function DashboardClient({
             {familyMembers.map((member) => (
               <div key={member.id} className="glass-panel animate-fade-in" style={{ padding: '2rem', textAlign: 'center' }}>
                 <h2>{member.name}</h2>
-                <div className="text-muted" style={{ marginBottom: '0.5rem' }}>{member.role === 'PARENT' ? 'Parent' : 'Child'}</div>
+                <div className="text-muted" style={{ marginBottom: '0.5rem' }}>{member.role === 'PARENT' ? dict.common.parent : dict.common.child}</div>
                 <div style={{ fontSize: '3rem', fontWeight: 'bold', color: 'var(--primary)', margin: '1rem 0' }}>
                   {member.pointsBalance}
-                  <span style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>pts</span>
+                  <span style={{ fontSize: '1rem', color: 'var(--text-secondary)', marginLeft: '0.5rem' }}>{dict.common.pts}</span>
                 </div>
-                <button className="btn btn-primary" onClick={() => { setSelectedMember(member); setActionType('ADD'); }}>Give Points</button>
-                <button className="btn btn-danger" style={{ marginLeft: '0.5rem' }} onClick={() => { setSelectedMember(member); setActionType('DEDUCT'); }}>Deduct Points</button>
+                <button className="btn btn-primary" onClick={() => { setSelectedMember(member); setActionType('ADD'); }}>{dict.dashboard.givePoints}</button>
+                <button className="btn btn-danger" style={{ marginLeft: '0.5rem' }} onClick={() => { setSelectedMember(member); setActionType('DEDUCT'); }}>{dict.dashboard.deductPoints}</button>
 
                 <div style={{ marginTop: '2rem', textAlign: 'left' }}>
-                  <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>Recent Activity</h3>
+                  <h3 style={{ fontSize: '1rem', marginBottom: '0.75rem', color: 'var(--text-secondary)', borderBottom: '1px solid var(--border)', paddingBottom: '0.5rem' }}>{dict.dashboard.recentActivity}</h3>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                     {transactions.filter((tx) => tx.userId === member.id).slice(0, 5).map((tx) => (
                       <div key={tx.id} style={{ fontSize: '0.85rem', display: 'flex', justifyContent: 'space-between', padding: '0.75rem', background: 'var(--panel)', borderRadius: '6px' }}>
                         <div>
-                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || 'Manual'}</span>
+                          <span style={{ fontWeight: 'bold' }}>{tx.tag?.name || tx.reason || dict.common.manual}</span>
                           <div style={{ color: 'var(--text-secondary)', fontSize: '0.75rem', marginTop: '0.2rem' }}>
-                            {new Date(tx.timestamp).toLocaleDateString('en-GB')} {tx.createdBy && `(by ${tx.createdBy.name})`}
+                            {formatDate(tx.timestamp)} {tx.createdBy && t(dict.common.byNameShort, { name: tx.createdBy.name })}
                           </div>
                         </div>
                         <span className={tx.amount > 0 ? 'status-points-approved' : undefined} style={tx.amount > 0 ? { fontSize: '1rem' } : { color: 'var(--danger)', fontWeight: 'bold', fontSize: '1rem' }}>
@@ -437,7 +443,7 @@ export default function DashboardClient({
                         </span>
                       </div>
                     ))}
-                    {transactions.filter((tx) => tx.userId === member.id).length === 0 && <span className="text-muted" style={{ fontSize: '0.85rem' }}>No activity yet.</span>}
+                    {transactions.filter((tx) => tx.userId === member.id).length === 0 && <span className="text-muted" style={{ fontSize: '0.85rem' }}>{dict.common.noActivityYet}</span>}
                   </div>
                 </div>
               </div>
@@ -449,17 +455,21 @@ export default function DashboardClient({
       {selectedMember && (
         <div className="modal-overlay">
           <div className="modal-content animate-fade-in">
-            <h2>{actionType === 'ADD' ? 'Give Points to' : 'Deduct Points from'} {selectedMember.name}</h2>
+            <h2>
+              {actionType === 'ADD'
+                ? t(dict.dashboard.givePointsTo, { name: selectedMember.name })
+                : t(dict.dashboard.deductPointsFrom, { name: selectedMember.name })}
+            </h2>
             <form onSubmit={handlePointsSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Amount</label>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.amount}</label>
                 <input type="number" required min="1" className="input-field" value={amount || ''} onChange={(e) => setAmount(Number(e.target.value))} />
               </div>
 
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Reason Tag (Optional)</label>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.reasonTagOptional}</label>
                 <select className="input-field" value={selectedTagId} onChange={(e) => setSelectedTagId(e.target.value)}>
-                  <option value="">-- Select an existing tag --</option>
+                  <option value="">{dict.dashboard.selectExistingTag}</option>
                   {tags.filter((tag) => tag.type === (actionType === 'ADD' ? 'EARN' : 'SPEND')).map((tag) => (
                     <option key={tag.id} value={tag.id}>{tag.name}</option>
                   ))}
@@ -468,20 +478,20 @@ export default function DashboardClient({
 
               {!selectedTagId && (
                 <div>
-                  <label style={{ display: 'block', marginBottom: '0.5rem' }}>Or create new Tag</label>
-                  <input type="text" className="input-field" placeholder="e.g. Cleaned Room" value={newTagName} onChange={(e) => setNewTagName(e.target.value)} />
+                  <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.orCreateNewTag}</label>
+                  <input type="text" className="input-field" placeholder={dict.dashboard.tagPlaceholder} value={newTagName} onChange={(e) => setNewTagName(e.target.value)} />
                 </div>
               )}
 
               <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>Additional Notes (Optional)</label>
-                <input type="text" className="input-field" placeholder="Extra details..." value={reason} onChange={(e) => setReason(e.target.value)} />
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.additionalNotesOptional}</label>
+                <input type="text" className="input-field" placeholder={dict.dashboard.extraDetailsPlaceholder} value={reason} onChange={(e) => setReason(e.target.value)} />
               </div>
 
               <div style={{ display: 'flex', gap: '1rem', marginTop: '1rem' }}>
-                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>Cancel</button>
+                <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setSelectedMember(null)}>{dict.common.cancel}</button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? 'Saving...' : 'Save'}
+                  {loading ? dict.common.saving : dict.common.save}
                 </button>
               </div>
             </form>

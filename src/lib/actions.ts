@@ -300,7 +300,7 @@ export async function getRewards(activeOnly = false) {
     orderBy: { pointsCost: 'asc' },
     include: {
       proposedBy: true,
-      category: { select: { id: true, name: true, defaultPoints: true } },
+      category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
     },
   });
 }
@@ -667,7 +667,7 @@ export async function getMissions() {
     include: {
       assignedUser: true,
       createdBy: true,
-      category: { select: { id: true, name: true, defaultPoints: true } },
+      category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
       submissions: { select: { status: true, round: true } },
     },
     orderBy: [{ isActive: 'desc' }, { createdAt: 'desc' }],
@@ -904,7 +904,7 @@ export async function getMyMissions() {
     include: {
       createdBy: true,
       assignedUser: true,
-      category: { select: { id: true, name: true } },
+      category: { select: { id: true, slug: true, name: true } },
     },
     orderBy: [{ frequency: 'asc' }, { title: 'asc' }],
   });

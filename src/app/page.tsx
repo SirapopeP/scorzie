@@ -2,6 +2,7 @@ import { getLoginProfiles, getSession, getSetupStatus } from '@/lib/auth-actions
 import { redirect } from 'next/navigation';
 import LoginView from './LoginView';
 import ThemePicker from '@/components/ThemePicker';
+import LanguageToggle from '@/components/LanguageToggle';
 
 export default async function Home() {
   const session = await getSession();
@@ -19,7 +20,8 @@ export default async function Home() {
 
   return (
     <main className="container login-screen">
-      <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
+      <div className="login-toolbar">
+        <LanguageToggle />
         <ThemePicker />
       </div>
       <LoginView users={users} needsSetup={needsSetup} />

@@ -6,7 +6,8 @@ function toneForStatus(status: string): StatusTone {
     normalized === 'APPROVED' ||
     normalized === 'COMPLETED' ||
     normalized === 'COMPLETED TODAY' ||
-    normalized === 'READY TO USE'
+    normalized === 'READY TO USE' ||
+    normalized === 'AVAILABLE'
   ) {
     return 'approved';
   }

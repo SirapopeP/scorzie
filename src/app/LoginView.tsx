@@ -3,11 +3,7 @@
 import { useState } from 'react';
 import { createInitialParent, loginUser, setupLegacyParentPin, type LoginProfile } from '@/lib/auth-actions';
 import { COLOR_MODE_STORAGE_KEY, THEME_STORAGE_KEY } from '@/lib/theme';
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong';
-}
+import { useI18n } from '@/components/I18nProvider';
 
 function isRedirectError(error: unknown) {
   if (typeof error !== 'object' || error === null) return false;
@@ -23,6 +19,7 @@ export default function LoginView({
   users: LoginProfile[];
   needsSetup: boolean;
 }) {
+  const { dict, t, translateError, getErrorMessage } = useI18n();
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
   const [pin, setPin] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
@@ -36,7 +33,7 @@ export default function LoginView({
     e.preventDefault();
     setError('');
     if (pin !== confirmPin) {
-      setError('PINs do not match');
+      setError(dict.login.pinsDoNotMatch);
       return;
     }
     setLoading(true);
@@ -48,7 +45,7 @@ export default function LoginView({
         colorMode: window.localStorage.getItem(COLOR_MODE_STORAGE_KEY) ?? undefined,
       });
       if (result?.error) {
-        setError(result.error);
+        setError(translateError(result.error));
         setLoading(false);
       }
     } catch (err) {
@@ -69,7 +66,7 @@ export default function LoginView({
         ? await setupLegacyParentPin(selectedUserId, pin)
         : await loginUser(selectedUserId, pin);
       if (result?.error) {
-        setError(result.error);
+        setError(translateError(result.error));
         setLoading(false);
       }
     } catch (err) {
@@ -86,7 +83,7 @@ export default function LoginView({
       try {
         const result = await loginUser(user.id);
         if (result?.error) {
-          setError(result.error);
+          setError(translateError(result.error));
           setLoading(false);
         }
       } catch (err) {
@@ -105,10 +102,10 @@ export default function LoginView({
   if (needsSetup) {
     return (
       <div className="glass-panel" style={{ padding: '2rem', maxWidth: '420px', margin: '2rem auto', width: '100%' }}>
-        <h1 style={{ textAlign: 'center', marginBottom: '0.5rem', color: 'var(--primary)' }}>KidRewards</h1>
-        <h2 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Create the first parent account</h2>
+        <h1 style={{ textAlign: 'center', marginBottom: '0.5rem', color: 'var(--primary)' }}>{dict.common.appName}</h1>
+        <h2 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>{dict.login.createFirstParent}</h2>
         <p className="text-muted" style={{ textAlign: 'center' }}>
-          This one-time setup creates the family owner. After that, only a signed-in parent can add family members.
+          {dict.login.setupHint}
         </p>
         <form onSubmit={handleSetup} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {error && (
@@ -117,41 +114,41 @@ export default function LoginView({
             </div>
           )}
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Parent name</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.login.parentName}</label>
             <input
               required
               className="input-field"
               value={setupName}
               onChange={(e) => setSetupName(e.target.value)}
-              placeholder="e.g. Mom or Dad"
+              placeholder={dict.login.parentNamePlaceholder}
             />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>PIN</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.login.pin}</label>
             <input
               required
               type="password"
               className="input-field"
               value={pin}
               onChange={(e) => setPin(e.target.value)}
-              placeholder="At least 4 characters"
+              placeholder={dict.login.pinPlaceholder}
               minLength={4}
             />
           </div>
           <div>
-            <label style={{ display: 'block', marginBottom: '0.5rem' }}>Confirm PIN</label>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.login.confirmPin}</label>
             <input
               required
               type="password"
               className="input-field"
               value={confirmPin}
               onChange={(e) => setConfirmPin(e.target.value)}
-              placeholder="Re-enter PIN"
+              placeholder={dict.login.confirmPinPlaceholder}
               minLength={4}
             />
           </div>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ marginTop: '1rem' }}>
-            {loading ? 'Creating...' : 'Create Parent Account'}
+            {loading ? dict.login.creating : dict.login.createParentAccount}
           </button>
         </form>
       </div>
@@ -160,7 +157,7 @@ export default function LoginView({
 
   return (
     <div className="glass-panel" style={{ padding: '2rem', maxWidth: '500px', margin: '2rem auto', width: '100%' }}>
-      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: 'var(--primary)' }}>KidRewards</h1>
+      <h1 style={{ textAlign: 'center', marginBottom: '2rem', color: 'var(--primary)' }}>{dict.common.appName}</h1>
 
       {error && !selectedUserId && (
         <div className="error-banner" style={{ textAlign: 'center', padding: '0.5rem', marginBottom: '1rem' }}>
@@ -170,7 +167,7 @@ export default function LoginView({
 
       {!selectedUserId ? (
         <div className="animate-fade-in">
-          <h3 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Who is playing?</h3>
+          <h3 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>{dict.login.whoIsPlaying}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', marginBottom: '2rem' }}>
             {users.map((user) => (
               <button
@@ -192,12 +189,12 @@ export default function LoginView({
             ))}
           </div>
           <p className="text-muted" style={{ textAlign: 'center', marginBottom: 0 }}>
-            Ask a parent to add family members from the Parent dashboard.
+            {dict.login.askParentToAdd}
           </p>
         </div>
       ) : (
         <div className="animate-fade-in">
-          <h3 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>Welcome, {selectedUser?.name}</h3>
+          <h3 style={{ textAlign: 'center', marginBottom: '1.5rem' }}>{t(dict.login.welcome, { name: selectedUser?.name ?? '' })}</h3>
           <form onSubmit={handleLogin} style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
             {error && (
               <div className="error-banner" style={{ textAlign: 'center', padding: '0.5rem' }}>
@@ -206,7 +203,7 @@ export default function LoginView({
             )}
             <div>
               <label style={{ display: 'block', marginBottom: '0.5rem' }}>
-                {selectedUser?.needsPinSetup ? 'Create a PIN to continue' : 'Enter PIN'}
+                {selectedUser?.needsPinSetup ? dict.login.createPinToContinue : dict.login.enterPin}
               </label>
               <input
                 type="password"
@@ -230,10 +227,10 @@ export default function LoginView({
                   setError('');
                 }}
               >
-                Back
+                {dict.common.back}
               </button>
               <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                {loading ? 'Logging in...' : selectedUser?.needsPinSetup ? 'Save PIN' : 'Login'}
+                {loading ? dict.login.loggingIn : selectedUser?.needsPinSetup ? dict.login.savePin : dict.login.login}
               </button>
             </div>
           </form>

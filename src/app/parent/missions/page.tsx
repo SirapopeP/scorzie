@@ -19,7 +19,6 @@ export default async function ParentMissionsPage() {
         categories={categories}
         currentUserId={session.id}
         canModerateAll
-        heading="Manage Missions"
       />
     </div>
   );

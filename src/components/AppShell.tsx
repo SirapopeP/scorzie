@@ -1,10 +1,14 @@
+'use client';
+
 import Link from 'next/link';
 import ThemePicker from '@/components/ThemePicker';
+import LanguageToggle from '@/components/LanguageToggle';
 import MobileAccountMenu from '@/components/MobileAccountMenu';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import SmartPolling from '@/components/SmartPolling';
 import { logoutUser } from '@/lib/auth-actions';
 import { getNavItems, type AppRole } from '@/lib/nav';
+import { useI18n } from '@/components/I18nProvider';
 
 export default function AppShell({
   role,
@@ -19,11 +23,12 @@ export default function AppShell({
   highlightOverview?: boolean;
   children: React.ReactNode;
 }) {
+  const { dict, t } = useI18n();
   const isParent = role === 'PARENT';
-  const brand = isParent ? 'KidRewards' : '🌟 My Rewards';
+  const brand = isParent ? dict.common.appName : dict.common.childBrand;
   const brandColor = isParent ? 'var(--primary)' : 'var(--secondary)';
   const logoutClassName = isParent ? 'btn-secondary' : 'btn-outline';
-  const navItems = getNavItems(role);
+  const navItems = getNavItems(role, dict);
 
   return (
     <div className="app-shell">
@@ -50,14 +55,17 @@ export default function AppShell({
         </div>
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
           {isParent ? (
-            <span>Welcome, <strong>{name}</strong> · {pointsBalance} pts</span>
+            <span>
+              {t(dict.common.welcomeName, { name })} · {pointsBalance} {dict.common.pts}
+            </span>
           ) : (
-            <span>Hi, <strong>{name}</strong></span>
+            <span>{t(dict.common.hiName, { name })}</span>
           )}
+          <LanguageToggle />
           <ThemePicker />
           <form action={logoutUser}>
             <button type="submit" className={`btn ${logoutClassName}`} style={{ padding: '0.5rem 1rem' }}>
-              Logout
+              {dict.common.logout}
             </button>
           </form>
         </div>
@@ -68,12 +76,13 @@ export default function AppShell({
           {brand}
         </h2>
         <div className="app-header-mobile-actions">
-          <span className="points-badge" aria-label={`${pointsBalance} points`}>
-            {pointsBalance} pts
+          <span className="points-badge" aria-label={t(dict.common.pointsAria, { count: pointsBalance })}>
+            {pointsBalance} {dict.common.pts}
           </span>
+          <LanguageToggle compact />
           <MobileAccountMenu
             name={name}
-            greeting={isParent ? 'Welcome' : 'Hi'}
+            greeting={isParent ? dict.common.welcome : dict.common.hi}
             logoutClassName={logoutClassName}
           />
         </div>

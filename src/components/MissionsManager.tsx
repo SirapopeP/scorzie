@@ -12,6 +12,7 @@ import {
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import { useI18n } from '@/components/I18nProvider';
 
 type FamilyMember = { id: string; name: string; role: string };
 type Mission = {
@@ -26,7 +27,7 @@ type Mission = {
   categoryId: string | null;
   assignedUser?: { name: string } | null;
   createdBy?: { name: string } | null;
-  category?: { id: string; name: string; defaultPoints?: number } | null;
+  category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
   round?: number;
   canReopen?: boolean;
 };
@@ -40,11 +41,6 @@ type MissionForm = {
   categoryId: string;
   isActive: boolean;
 };
-
-function getErrorMessage(error: unknown) {
-  if (error instanceof Error) return error.message;
-  return 'Something went wrong';
-}
 
 const emptyForm: MissionForm = {
   title: '',
@@ -75,6 +71,7 @@ function categoriesForForm(categories: CategoryOption[], mission?: Mission | nul
     ...categories,
     {
       id: mission.category.id,
+      slug: mission.category.slug ?? '',
       name: mission.category.name,
       defaultPoints: mission.category.defaultPoints ?? mission.points,
       isActive: false,
@@ -99,6 +96,7 @@ function MissionFields({
   includeActiveStatus?: boolean;
   onDirty?: () => void;
 }) {
+  const { dict, t } = useI18n();
   const updateForm = (next: MissionForm) => {
     onDirty?.();
     setForm(next);
@@ -117,22 +115,22 @@ function MissionFields({
   return (
     <>
       <div>
-        <label style={{ display: 'block', marginBottom: '0.5rem' }}>Title</label>
+        <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.title}</label>
         <input
           required
           className="input-field"
           value={form.title}
           onChange={(e) => updateForm({ ...form, title: e.target.value })}
-          placeholder="e.g. Make your bed"
+          placeholder={dict.missions.titlePlaceholder}
         />
       </div>
       <div>
-        <label style={{ display: 'block', marginBottom: '0.5rem' }}>Description (Optional)</label>
+        <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.descriptionOptional}</label>
         <input
           className="input-field"
           value={form.description}
           onChange={(e) => updateForm({ ...form, description: e.target.value })}
-          placeholder="Extra details for the family"
+          placeholder={dict.missions.descriptionPlaceholder}
         />
       </div>
       <CategorySelect
@@ -143,7 +141,7 @@ function MissionFields({
       />
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
         <div>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Points</label>
+          <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.points}</label>
           <input
             required
             type="number"
@@ -155,32 +153,32 @@ function MissionFields({
           />
           {selectedCategory && (
             <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
-              Default: {selectedCategory.defaultPoints} pts — you can adjust
+              {t(dict.missions.defaultPointsHint, { points: selectedCategory.defaultPoints })}
             </p>
           )}
         </div>
         <div>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Frequency</label>
+          <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.frequency}</label>
           <select
             className="input-field"
             value={form.frequency}
             onChange={(e) => updateForm({ ...form, frequency: e.target.value as 'ONE_TIME' | 'DAILY' })}
           >
-            <option value="DAILY">Daily</option>
-            <option value="ONE_TIME">One-time</option>
+            <option value="DAILY">{dict.common.daily}</option>
+            <option value="ONE_TIME">{dict.common.oneTime}</option>
           </select>
         </div>
         <div>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Assign to</label>
+          <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.assignTo}</label>
           <select
             className="input-field"
             value={form.assignedUserId}
             onChange={(e) => updateForm({ ...form, assignedUserId: e.target.value })}
           >
-            <option value="">Anyone else in the family</option>
+            <option value="">{dict.missions.anyoneElse}</option>
             {assignOptions.map((member) => (
               <option key={member.id} value={member.id}>
-                {member.name} ({member.role === 'PARENT' ? 'Parent' : 'Child'})
+                {member.name} ({member.role === 'PARENT' ? dict.common.parent : dict.common.child})
               </option>
             ))}
           </select>
@@ -188,14 +186,14 @@ function MissionFields({
       </div>
       {includeActiveStatus && (
         <div>
-          <label style={{ display: 'block', marginBottom: '0.5rem' }}>Status</label>
+          <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.status}</label>
           <select
             className="input-field"
             value={form.isActive ? 'active' : 'inactive'}
             onChange={(e) => updateForm({ ...form, isActive: e.target.value === 'active' })}
           >
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            <option value="active">{dict.common.active}</option>
+            <option value="inactive">{dict.common.inactive}</option>
           </select>
         </div>
       )}
@@ -209,7 +207,7 @@ export default function MissionsManager({
   categories,
   currentUserId,
   canModerateAll = false,
-  heading = 'Manage Missions',
+  heading,
 }: {
   missions: Mission[];
   assignableMembers: FamilyMember[];
@@ -218,6 +216,7 @@ export default function MissionsManager({
   canModerateAll?: boolean;
   heading?: string;
 }) {
+  const { dict, t, getErrorMessage } = useI18n();
   const [createForm, setCreateForm] = useState(emptyForm);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -231,6 +230,7 @@ export default function MissionsManager({
     return member.id !== currentUserId;
   });
   const editCategories = categoriesForForm(categories, editingMission);
+  const pageHeading = heading ?? (canModerateAll ? dict.missions.manageTitle : dict.missions.createdByYouTitle);
 
   const resetEdit = () => {
     setEditForm(emptyForm);
@@ -316,7 +316,7 @@ export default function MissionsManager({
 
   return (
     <div>
-      <h1 style={{ marginBottom: '2rem' }}>{heading}</h1>
+      <h1 style={{ marginBottom: '2rem' }}>{pageHeading}</h1>
       {error && !isParentEditing && (
         <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
@@ -324,7 +324,7 @@ export default function MissionsManager({
       )}
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '3rem' }}>
-        <h2 style={{ marginBottom: '1.5rem' }}>{isCreatorEditing ? 'Edit Mission' : 'Create New Mission'}</h2>
+        <h2 style={{ marginBottom: '1.5rem' }}>{isCreatorEditing ? dict.missions.editMission : dict.missions.createNew}</h2>
         <form onSubmit={isCreatorEditing ? handleOwnEdit : handleCreate} style={{ display: 'grid', gap: '1rem' }}>
           <MissionFields
             form={isCreatorEditing ? editForm : createForm}
@@ -337,19 +337,19 @@ export default function MissionsManager({
           <div style={{ display: 'flex', gap: '1rem' }}>
             {isCreatorEditing && (
               <button type="button" className="btn btn-outline" onClick={resetEdit}>
-                Cancel
+                {dict.common.cancel}
               </button>
             )}
             <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? 'Saving...' : isCreatorEditing ? 'Save Changes' : '+ Create Mission'}
+              {loading ? dict.common.saving : isCreatorEditing ? dict.missions.saveChanges : dict.missions.createMission}
             </button>
           </div>
         </form>
       </div>
 
-      <h2>Existing Missions</h2>
+      <h2>{dict.missions.existing}</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
-        {missions.length === 0 && <p className="text-muted">No missions created yet.</p>}
+        {missions.length === 0 && <p className="text-muted">{dict.missions.noneYet}</p>}
         {missions.map((mission) => (
           <div
             key={mission.id}
@@ -368,17 +368,17 @@ export default function MissionsManager({
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{mission.title}</div>
                 <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                  {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
+                  {mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
                 </span>
-                <CategoryBadge name={mission.category?.name} />
+                <CategoryBadge category={mission.category} />
                 {!mission.isActive && (
                   <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                    Inactive
+                    {dict.common.inactive}
                   </span>
                 )}
                 {(mission.round ?? 1) > 1 && (
                   <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                    Round {mission.round}
+                    {t(dict.common.round, { round: mission.round ?? 1 })}
                   </span>
                 )}
               </div>
@@ -388,19 +388,21 @@ export default function MissionsManager({
                 </div>
               )}
               <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.35rem' }}>
-                {mission.points} pts
+                {mission.points} {dict.common.pts}
                 <span className="text-muted" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>
-                  {mission.assignedUser ? `Assigned to ${mission.assignedUser.name}` : 'Open to other family members'}
+                  {mission.assignedUser
+                    ? t(dict.missions.assignedTo, { name: mission.assignedUser.name })
+                    : dict.missions.openToFamily}
                 </span>
               </div>
               <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                Created by {mission.createdBy?.name ?? 'a former family member'}
+                {t(dict.missions.createdBy, { name: mission.createdBy?.name ?? dict.missions.formerMember })}
               </div>
             </div>
             {canManage(mission) && (
               <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                 <button className="btn btn-outline" onClick={() => startEdit(mission)}>
-                  Edit
+                  {dict.common.edit}
                 </button>
                 {canReopen(mission) && (
                   <button
@@ -413,19 +415,19 @@ export default function MissionsManager({
                       }
                     }}
                   >
-                    Re-open
+                    {dict.missions.reopen}
                   </button>
                 )}
                 <button
                   className={`btn ${mission.isActive ? 'btn-danger' : 'btn-secondary'}`}
                   onClick={() => toggleMissionActive(mission.id, !mission.isActive)}
                 >
-                  {mission.isActive ? 'Deactivate' : 'Activate'}
+                  {mission.isActive ? dict.missions.deactivate : dict.missions.activate}
                 </button>
                 <button
                   className="btn btn-danger"
                   onClick={async () => {
-                    if (confirm('Delete or archive this mission?')) {
+                    if (confirm(dict.missions.deleteConfirm)) {
                       try {
                         await deleteMission(mission.id);
                       } catch (err) {
@@ -434,7 +436,7 @@ export default function MissionsManager({
                     }
                   }}
                 >
-                  Delete
+                  {dict.common.delete}
                 </button>
               </div>
             )}
@@ -445,9 +447,9 @@ export default function MissionsManager({
       {isParentEditing && editingMission && (
         <div className="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="edit-mission-title">
           <div className="modal-content animate-fade-in" style={{ maxWidth: '560px' }}>
-            <h2 id="edit-mission-title">Edit Mission</h2>
+            <h2 id="edit-mission-title">{dict.missions.editMission}</h2>
             <p className="text-muted" style={{ marginTop: '0.5rem' }}>
-              Update the mission details. Approved points and past submissions stay unchanged.
+              {dict.missions.editHint}
             </p>
             {error && (
               <div className="error-banner" style={{ marginTop: '1rem' }}>
@@ -466,10 +468,10 @@ export default function MissionsManager({
               />
               <div style={{ display: 'flex', gap: '1rem', marginTop: '0.5rem' }}>
                 <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={resetEdit}>
-                  Cancel
+                  {dict.common.cancel}
                 </button>
                 <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
-                  {loading ? 'Saving...' : 'Save Changes'}
+                  {loading ? dict.common.saving : dict.missions.saveChanges}
                 </button>
               </div>
             </form>

@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import StatusBadge from './StatusBadge';
 import CategoryBadge from './CategoryBadge';
+import { useI18n } from '@/components/I18nProvider';
 
 export type DashboardMissionCard = {
   id: string;
@@ -13,18 +14,10 @@ export type DashboardMissionCard = {
   status: 'AVAILABLE' | 'PENDING' | 'COMPLETED';
   completedAt?: Date | string | null;
   createdBy?: { name: string } | null;
-  category?: { name: string } | null;
+  category?: { slug?: string; name: string } | null;
 };
 
 const COMPLETED_PREVIEW_COUNT = 2;
-
-function missionStatusLabel(mission: DashboardMissionCard) {
-  if (mission.status === 'PENDING') return 'Pending Approval';
-  if (mission.status === 'COMPLETED') {
-    return mission.frequency === 'DAILY' ? 'Completed Today' : 'Completed';
-  }
-  return 'Available';
-}
 
 function completedTime(mission: DashboardMissionCard) {
   return mission.completedAt ? new Date(mission.completedAt).getTime() : 0;
@@ -43,7 +36,16 @@ export default function DashboardMissions({
   onNoteChange: (missionId: string, note: string) => void;
   onSubmit: (missionId: string) => void;
 }) {
+  const { dict, t } = useI18n();
   const [completedExpanded, setCompletedExpanded] = useState(false);
+
+  const missionStatusLabel = (mission: DashboardMissionCard) => {
+    if (mission.status === 'PENDING') return dict.dashboard.pendingApproval;
+    if (mission.status === 'COMPLETED') {
+      return mission.frequency === 'DAILY' ? dict.dashboard.completedToday : dict.dashboard.completed;
+    }
+    return dict.dashboard.available;
+  };
 
   const openMissions = missions.filter((mission) => mission.status !== 'COMPLETED');
   const dailyMissions = openMissions.filter((mission) => mission.frequency === 'DAILY');
@@ -66,19 +68,21 @@ export default function DashboardMissions({
               <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0, fontSize: compact ? '1rem' : undefined }}>{mission.title}</h3>
                 <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
-                  {mission.frequency === 'DAILY' ? 'Daily' : 'One-time'}
+                  {mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
                 </span>
-                <CategoryBadge name={mission.category?.name} />
+                <CategoryBadge category={mission.category} />
               </div>
               {!compact && mission.description && (
                 <p className="text-muted" style={{ margin: '0.4rem 0 0' }}>
                   {mission.description}
                 </p>
               )}
-              <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.4rem' }}>{mission.points} pts</div>
+              <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.4rem' }}>
+                {mission.points} {dict.common.pts}
+              </div>
               {mission.createdBy && (
                 <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                  From {mission.createdBy.name}
+                  {t(dict.common.fromName, { name: mission.createdBy.name })}
                 </div>
               )}
             </div>
@@ -89,7 +93,7 @@ export default function DashboardMissions({
               <input
                 className="input-field"
                 style={{ flex: 1, minWidth: '180px' }}
-                placeholder="Optional note"
+                placeholder={dict.dashboard.optionalNote}
                 value={missionNotes[mission.id] ?? ''}
                 onChange={(e) => onNoteChange(mission.id, e.target.value)}
               />
@@ -98,7 +102,7 @@ export default function DashboardMissions({
                 disabled={submittingMissionId === mission.id}
                 onClick={() => onSubmit(mission.id)}
               >
-                {submittingMissionId === mission.id ? 'Submitting...' : 'Submit'}
+                {submittingMissionId === mission.id ? dict.dashboard.submitting : dict.dashboard.submit}
               </button>
             </div>
           )}
@@ -109,11 +113,11 @@ export default function DashboardMissions({
 
   return (
     <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-      <h2 style={{ marginBottom: '1.5rem' }}>Missions</h2>
-      <h3 style={{ marginBottom: '1rem' }}>Daily Missions</h3>
-      {renderMissionList(dailyMissions, 'No daily missions to complete right now.')}
-      <h3 style={{ margin: '2rem 0 1rem' }}>One-Time Missions</h3>
-      {renderMissionList(oneTimeMissions, 'No one-time missions to complete right now.')}
+      <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.missions}</h2>
+      <h3 style={{ marginBottom: '1rem' }}>{dict.dashboard.dailyMissions}</h3>
+      {renderMissionList(dailyMissions, dict.dashboard.noDailyMissions)}
+      <h3 style={{ margin: '2rem 0 1rem' }}>{dict.dashboard.oneTimeMissions}</h3>
+      {renderMissionList(oneTimeMissions, dict.dashboard.noOneTimeMissions)}
 
       {completedMissions.length > 0 && (
         <div style={{ marginTop: '2rem' }}>
@@ -127,7 +131,7 @@ export default function DashboardMissions({
               marginBottom: '1rem',
             }}
           >
-            <h3 style={{ margin: 0 }}>Completed</h3>
+            <h3 style={{ margin: 0 }}>{dict.dashboard.completed}</h3>
             {canToggleCompleted && (
               <button
                 type="button"
@@ -135,11 +139,13 @@ export default function DashboardMissions({
                 style={{ padding: '0.45rem 1rem', fontSize: '0.9rem' }}
                 onClick={() => setCompletedExpanded((current) => !current)}
               >
-                {completedExpanded ? 'Show less' : `Show all (${completedMissions.length})`}
+                {completedExpanded
+                  ? dict.common.showLess
+                  : t(dict.common.showAll, { count: completedMissions.length })}
               </button>
             )}
           </div>
-          {renderMissionList(previewMissions, 'No completed missions yet.', true)}
+          {renderMissionList(previewMissions, dict.dashboard.noCompletedMissions, true)}
         </div>
       )}
     </div>

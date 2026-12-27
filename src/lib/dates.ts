@@ -1,5 +1,42 @@
+import type { Locale } from './i18n/locale';
+
 export const ONE_TIME_DATE_KEY = 'ONCE';
 export const FAMILY_TIME_ZONE = 'Asia/Bangkok';
+
+export function getIntlLocale(locale: Locale): string {
+  return locale === 'th' ? 'th-TH' : 'en-GB';
+}
+
+export function formatFamilyDateTime(value: Date | string, locale: Locale): string {
+  return new Date(value).toLocaleString(getIntlLocale(locale), {
+    timeZone: FAMILY_TIME_ZONE,
+  });
+}
+
+export function formatFamilyDate(value: Date | string, locale: Locale): string {
+  return new Date(value).toLocaleDateString(getIntlLocale(locale), {
+    timeZone: FAMILY_TIME_ZONE,
+  });
+}
+
+export function formatFamilyMonthLabel(monthKey: string, locale: Locale): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString(getIntlLocale(locale), {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+export function formatFamilyDayLabel(dateKey: string, locale: Locale): string {
+  const [year, month, day] = dateKey.split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString(getIntlLocale(locale), {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
 
 const familyDateFormatter = new Intl.DateTimeFormat('en-CA', {
   timeZone: FAMILY_TIME_ZONE,
