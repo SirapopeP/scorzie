@@ -865,6 +865,7 @@ body {
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   gap: 0.5rem;
   outline: none;
+  text-decoration: none;
 }
 
 .btn:active {
@@ -2003,15 +2004,19 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   touch-action: none;
 }
 
+.minigame-canvas-root,
+.minigame-loading {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
 .minigame-stage canvas {
   display: block;
-  width: 100% !important;
-  height: 100% !important;
 }
 
 .minigame-loading {
-  height: 100%;
-  min-height: 520px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -2042,7 +2047,7 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: calc(0.85rem + env(safe-area-inset-top, 0px)) 0.85rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
+  padding: 0.85rem 0.85rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
   pointer-events: none;
 }
 
@@ -2228,16 +2233,71 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   font-size: 1.05rem;
 }
 
+.app-shell:has(.minigame-page) {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.container.app-shell-main:has(.minigame-page) {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding-bottom: 1rem;
+}
+
+.minigame-page {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+.minigame-toolbar {
+  flex-shrink: 0;
+}
+
+.minigame-stage {
+  flex: 1 1 auto;
+  min-height: 280px;
+}
+
+@media (min-width: 768px) {
+  .minigame-stage {
+    height: auto;
+    max-height: none;
+  }
+}
+
 @media (max-width: 767px) {
+  .container.app-shell-main:has(.minigame-page) {
+    padding-top: 0.45rem;
+    padding-bottom: calc(0.45rem + env(safe-area-inset-bottom, 0px));
+  }
+
   .minigame-page {
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100dvh - 4.25rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
-    padding: 0.4rem 0 calc(0.4rem + env(safe-area-inset-bottom, 0px));
+    padding: 0.15rem 0 0;
   }
 
   .minigame-toolbar {
-    margin-bottom: 0.5rem;
+    flex-wrap: nowrap;
+    align-items: center;
+    margin-bottom: 0.45rem;
+    gap: 0.65rem;
+  }
+
+  .minigame-toolbar h1 {
+    margin: 0;
+    font-size: clamp(1.35rem, 6.4vw, 1.85rem);
+  }
+
+  .minigame-toolbar .btn {
+    padding: 0.5rem 0.95rem;
+    font-size: 0.92rem;
+    flex-shrink: 0;
   }
 
   .minigame-toolbar p {
@@ -2245,10 +2305,22 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   }
 
   .minigame-stage {
-    flex: 1;
     height: auto;
     min-height: 0;
-    max-height: calc(100dvh - 8.5rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px));
+    max-height: none;
+  }
+
+  .minigame-hud {
+    padding: 0.65rem 0.7rem calc(0.7rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  .minigame-hud-top {
+    gap: 0.35rem;
+  }
+
+  .minigame-chip {
+    padding: 0.32rem 0.62rem;
+    font-size: 0.78rem;
   }
 
   .minigame-joystick {
@@ -2264,8 +2336,26 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
     width: 76px;
     height: 76px;
   }
+}
 
-  .container.app-shell-main:has(.minigame-page) {
-    padding-bottom: calc(0.5rem + env(safe-area-inset-bottom, 0px));
+@media (max-width: 767px) and (max-height: 700px) {
+  .minigame-toolbar h1 {
+    font-size: 1.3rem;
+  }
+
+  .minigame-joystick {
+    grid-template-columns: repeat(3, 44px);
+    gap: 6px;
+  }
+
+  .minigame-joy-btn {
+    width: 44px;
+    height: 44px;
+  }
+
+  .minigame-action-btn {
+    width: 68px;
+    height: 68px;
+    font-size: 0.86rem;
   }
 }
