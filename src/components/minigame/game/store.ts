@@ -28,6 +28,7 @@ type ClawGameStore = {
   requestGrab: () => void;
   markCaught: (slotIndex: number) => void;
   consumeCatch: () => number | null;
+  resetSession: () => void;
 };
 
 function toysFromCabinet(cabinet: ClawCabinetState): SceneToy[] {
@@ -114,6 +115,7 @@ function createClawStore() {
 
   markCaught: (slotIndex) =>
     set((state) => {
+      if (!state.roundActive) return state;
       if (state.caughtSlotIndex != null) return state;
       if (!state.toys.some((toy) => toy.id === slotIndex)) return state;
       return {
@@ -127,6 +129,15 @@ function createClawStore() {
     set({ roundActive: false, caughtSlotIndex: null });
     return caughtSlotIndex;
   },
+
+  resetSession: () =>
+    set({
+      gameState: GAME_STATE.IDLE,
+      clawDirection: { x: 0, z: 0 },
+      toys: [],
+      caughtSlotIndex: null,
+      roundActive: false,
+    }),
   }));
 }
 

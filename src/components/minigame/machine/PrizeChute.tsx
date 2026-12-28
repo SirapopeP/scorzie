@@ -3,6 +3,13 @@
 import { useBox } from '@react-three/cannon';
 import { CABINET, CHUTE_TARGET, COLLISION_GROUP } from '../game/config';
 import { useClawStore } from '../game/store';
+import { readToySlotIndex } from './readToySlotIndex';
+
+function catchToyFromChute(event: { body?: { userData?: { id?: unknown } } | null }) {
+  const toyId = readToySlotIndex(event);
+  if (toyId == null) return;
+  useClawStore.getState().markCaught(toyId);
+}
 
 const FENCE_MATERIAL = {
   color: '#ffffff',
@@ -39,11 +46,8 @@ export default function PrizeChute() {
     position: [CHUTE_TARGET.x, CABINET.triggerY, CHUTE_TARGET.z],
     args: [...CABINET.triggerArgs] as [number, number, number],
     collisionFilterMask: COLLISION_GROUP.TOY,
-    onCollide: (event) => {
-      const toyId = event.body?.userData?.id;
-      if (typeof toyId !== 'number') return;
-      useClawStore.getState().markCaught(toyId);
-    },
+    onCollide: catchToyFromChute,
+    onCollideBegin: catchToyFromChute,
   }));
 
   const fenceX = {
