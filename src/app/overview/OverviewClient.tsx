@@ -41,7 +41,7 @@ function memberHasTodayActivity(summary: DayMemberSummary) {
 }
 
 function historyStatusDate(item: FamilyHistoryItem) {
-  if (item.kind === 'reward') return item.timestamp;
+  if (item.kind === 'reward' || item.kind === 'claw') return item.timestamp;
   if (item.status === 'PENDING') return item.submittedAt;
   return item.reviewedAt ?? item.submittedAt;
 }
@@ -750,6 +750,7 @@ export default function OverviewClient({
               <option value="DAILY">{dict.overview.dailyMission}</option>
               <option value="ONE_TIME">{dict.overview.oneTimeMission}</option>
               <option value="REWARD">{dict.overview.reward}</option>
+              <option value="CLAW">{dict.overview.clawPlay}</option>
             </select>
           </label>
           <label>
@@ -770,6 +771,30 @@ export default function OverviewClient({
         <div className="overview-history-list">
           {history.items.length === 0 && <p className="text-muted">{dict.overview.noMatchingActivity}</p>}
           {history.items.map((item) => {
+            if (item.kind === 'claw') {
+              return (
+                <article key={`claw-${item.id}`} className="overview-history-item">
+                  <div>
+                    <strong>{dict.overview.clawPlay}</strong>
+                    <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.2rem' }}>
+                      {item.user.name} · {formatDateTime(historyStatusDate(item))}
+                    </div>
+                    <div className="text-muted" style={{ fontSize: '0.8rem' }}>
+                      {item.caught ? dict.overview.clawCaught : dict.overview.clawMissed}
+                    </div>
+                  </div>
+                  <div className="overview-history-meta">
+                    <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
+                      {dict.overview.clawPlay}
+                    </span>
+                    <div className="status-points-spent">
+                      -{item.pointsCost} {dict.common.pts}
+                    </div>
+                  </div>
+                </article>
+              );
+            }
+
             if (item.kind === 'reward') {
               return (
                 <article key={`reward-${item.id}`} className="overview-history-item">

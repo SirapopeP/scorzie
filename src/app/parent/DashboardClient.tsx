@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import {
   addPoints,
   markRedemptionUsed,
@@ -207,6 +208,16 @@ export default function DashboardClient({
           {error}
         </div>
       )}
+
+      <div className="glass-panel minigame-entry-card">
+        <div>
+          <h2>{dict.dashboard.minigameCardTitle}</h2>
+          <p className="text-muted">{dict.dashboard.minigameCardBody}</p>
+        </div>
+        <Link href="/minigame" className="btn btn-primary">
+          {dict.dashboard.minigameCardCta}
+        </Link>
+      </div>
 
       {tab === 'mine' && (
         <div>

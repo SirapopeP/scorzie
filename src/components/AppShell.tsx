@@ -5,7 +5,7 @@ import LanguageToggle from '@/components/LanguageToggle';
 import AccountMenu from '@/components/AccountMenu';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import SmartPolling from '@/components/SmartPolling';
-import { getNavItems, type AppRole } from '@/lib/nav';
+import { getDesktopNavItems, type AppRole } from '@/lib/nav';
 import { useI18n } from '@/components/I18nProvider';
 
 export default function AppShell({
@@ -32,7 +32,7 @@ export default function AppShell({
   const brand = isParent ? dict.common.appName : dict.common.childBrand;
   const brandColor = isParent ? 'var(--primary)' : 'var(--secondary)';
   const logoutClassName = isParent ? 'btn-secondary' : 'btn-outline';
-  const navItems = getNavItems(role, dict);
+  const navItems = getDesktopNavItems(role, dict);
   const greeting = isParent ? dict.common.welcome : dict.common.hi;
 
   return (

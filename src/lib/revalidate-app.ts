@@ -1,0 +1,20 @@
+import { refresh, revalidatePath } from 'next/cache';
+import { invalidateSyncVersion } from './sync-version';
+
+export function revalidateApp() {
+  invalidateSyncVersion();
+  revalidatePath('/', 'layout');
+  revalidatePath('/');
+  revalidatePath('/parent');
+  revalidatePath('/parent/rewards');
+  revalidatePath('/parent/missions');
+  revalidatePath('/parent/family');
+  revalidatePath('/child');
+  revalidatePath('/child/missions');
+  revalidatePath('/overview');
+  revalidatePath('/minigame');
+  revalidatePath('/minigame/collection');
+  // Prisma/SQLite reads sit outside the fetch cache, so revalidatePath alone
+  // does not always ship a fresh RSC payload for the current route.
+  refresh();
+}

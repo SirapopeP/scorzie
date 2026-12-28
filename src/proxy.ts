@@ -25,9 +25,22 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  if (pathname === '/minigame' || pathname.startsWith('/minigame/')) {
+    if (!session) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+  }
+
   return NextResponse.next();
 }
 
 export const config = {
-  matcher: ['/parent/:path*', '/child/:path*', '/overview', '/overview/:path*'],
+  matcher: [
+    '/parent/:path*',
+    '/child/:path*',
+    '/overview',
+    '/overview/:path*',
+    '/minigame',
+    '/minigame/:path*',
+  ],
 };

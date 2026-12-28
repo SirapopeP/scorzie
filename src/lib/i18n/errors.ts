@@ -67,6 +67,11 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Category must be a mission category': 'categoryMustBeMission',
   'Category must be a reward category': 'categoryMustBeReward',
   'Category is not active': 'categoryNotActive',
+  'Claw play not found': 'clawPlayNotFound',
+  'Claw play is already finished': 'clawPlayAlreadyFinished',
+  'Invalid claw slot': 'invalidClawSlot',
+  'That doll is already caught': 'dollAlreadyCaught',
+  'Unknown doll': 'unknownDoll',
 };
 
 export function translateError(message: string, dictionary: Dictionary): string {

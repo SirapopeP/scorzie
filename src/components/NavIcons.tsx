@@ -60,5 +60,15 @@ export default function NavIcon({ name }: { name: NavIconName }) {
           <path d="M17 16v-4" />
         </svg>
       );
+    case 'minigame':
+      return (
+        <svg {...ICON_PROPS}>
+          <rect x="5" y="3.5" width="14" height="17" rx="2.2" />
+          <path d="M8 8h8" />
+          <path d="M12 8v4.2" />
+          <path d="M9.2 14.2c.6 1.6 1.6 2.4 2.8 2.4s2.2-.8 2.8-2.4" />
+          <circle cx="12" cy="13.2" r="1.1" />
+        </svg>
+      );
   }
 }
