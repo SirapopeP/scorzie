@@ -46,6 +46,9 @@ async function computeSyncVersion(): Promise<string> {
     proposedRewards,
     tags,
     categories,
+    clawCabinet,
+    clawPlays,
+    dollCatches,
   ] = await Promise.all([
     prisma.user.findMany({
       orderBy: { id: 'asc' },
@@ -129,6 +132,18 @@ async function computeSyncVersion(): Promise<string> {
         updatedAt: true,
       },
     }),
+    prisma.clawCabinet.findUnique({
+      where: { id: 'family' },
+      select: { cycleId: true, resetAt: true, resetsAt: true },
+    }),
+    prisma.clawPlay.aggregate({
+      _count: { _all: true },
+      _max: { startedAt: true, finishedAt: true },
+    }),
+    prisma.dollCatch.aggregate({
+      _count: { _all: true },
+      _max: { caughtAt: true },
+    }),
   ]);
 
   const payload = {
@@ -169,6 +184,24 @@ async function computeSyncVersion(): Promise<string> {
       ...category,
       updatedAt: toMillis(category.updatedAt),
     })),
+    claw: {
+      cabinet: clawCabinet
+        ? {
+            cycleId: clawCabinet.cycleId,
+            resetAt: toMillis(clawCabinet.resetAt),
+            resetsAt: toMillis(clawCabinet.resetsAt),
+          }
+        : null,
+      plays: {
+        count: clawPlays._count._all,
+        startedAt: toMillis(clawPlays._max.startedAt),
+        finishedAt: toMillis(clawPlays._max.finishedAt),
+      },
+      catches: {
+        count: dollCatches._count._all,
+        caughtAt: toMillis(dollCatches._max.caughtAt),
+      },
+    },
   };
 
   return createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, 16);

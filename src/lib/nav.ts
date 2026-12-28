@@ -2,7 +2,7 @@ import type { Dictionary } from '@/lib/i18n/en';
 
 export type AppRole = 'PARENT' | 'CHILD';
 
-export type NavIconName = 'dashboard' | 'missions' | 'rewards' | 'family' | 'overview';
+export type NavIconName = 'dashboard' | 'missions' | 'rewards' | 'family' | 'overview' | 'minigame';
 
 export type NavItem = {
   href: string;
@@ -73,6 +73,29 @@ export function getNavItems(role: AppRole, dict: Dictionary): NavItem[] {
       label: dict.nav.overview,
       shortLabel: dict.nav.overviewShort,
       icon: 'overview',
+      match: 'prefix',
+    },
+    {
+      href: '/minigame',
+      label: dict.nav.minigame,
+      shortLabel: dict.nav.minigameShort,
+      icon: 'minigame',
+      match: 'prefix',
+    },
+  ];
+}
+
+export function getDesktopNavItems(role: AppRole, dict: Dictionary): NavItem[] {
+  const items = getNavItems(role, dict);
+  if (role === 'CHILD') return items;
+  if (items.some((item) => item.href === '/minigame')) return items;
+  return [
+    ...items,
+    {
+      href: '/minigame',
+      label: dict.nav.minigame,
+      shortLabel: dict.nav.minigameShort,
+      icon: 'minigame',
       match: 'prefix',
     },
   ];

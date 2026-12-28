@@ -11,6 +11,10 @@ export default function MobileBottomNav({ role }: { role: AppRole }) {
   const { dict } = useI18n();
   const items = getNavItems(role, dict);
 
+  if (pathname === '/minigame') {
+    return null;
+  }
+
   return (
     <nav className="app-bottom-nav" aria-label={dict.common.primaryNav}>
       {items.map((item) => {

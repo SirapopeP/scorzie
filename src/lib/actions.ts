@@ -1,6 +1,5 @@
 'use server';
 
-import { refresh, revalidatePath } from 'next/cache';
 import { prisma } from './prisma';
 import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
@@ -13,30 +12,14 @@ import { applyMyProfile } from './profile';
 import type { ProfileUpdateInput } from './profile-validation';
 import { loadManagedMissions, loadMyMissionBoard } from './mission-queries';
 import { loadScopedRedemptions } from './redemption-queries';
-import { invalidateSyncVersion } from './sync-version';
 import { decrementUserPointsIfEnough, incrementUserPoints } from './points';
+import { revalidateApp } from './revalidate-app';
 import {
   missionApprovedReason,
   redemptionRefundAmount,
   rewardRefundReason,
   rewardRequestedReason,
 } from './transaction-reasons';
-
-function revalidateApp() {
-  invalidateSyncVersion();
-  revalidatePath('/', 'layout');
-  revalidatePath('/');
-  revalidatePath('/parent');
-  revalidatePath('/parent/rewards');
-  revalidatePath('/parent/missions');
-  revalidatePath('/parent/family');
-  revalidatePath('/child');
-  revalidatePath('/child/missions');
-  revalidatePath('/overview');
-  // Prisma/SQLite reads sit outside the fetch cache, so revalidatePath alone
-  // does not always ship a fresh RSC payload for the current route.
-  refresh();
-}
 
 function normalizeOptionalText(value?: string | null) {
   const trimmed = value?.trim();

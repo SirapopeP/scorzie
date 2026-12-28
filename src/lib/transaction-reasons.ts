@@ -4,6 +4,7 @@ import { interpolate } from './i18n/dictionaries';
 export const MISSION_APPROVED_REASON_PREFIX = 'Mission approved:';
 export const REWARD_REQUESTED_REASON_PREFIX = 'Requested reward:';
 export const REWARD_REFUND_REASON_PREFIX = 'Refund for rejected reward:';
+export const CLAW_PLAY_REASON = 'Claw machine play';
 
 export function missionApprovedReason(title: string): string {
   return `${MISSION_APPROVED_REASON_PREFIX} ${title}`;
@@ -41,6 +42,10 @@ export function translateTransactionReason(
   const refundTitle = titleFromPrefixedReason(reason, REWARD_REFUND_REASON_PREFIX);
   if (refundTitle != null) {
     return interpolate(dictionary.dashboard.reasonRewardRefund, { title: refundTitle });
+  }
+
+  if (reason === CLAW_PLAY_REASON) {
+    return dictionary.dashboard.reasonClawPlay;
   }
 
   return reason;

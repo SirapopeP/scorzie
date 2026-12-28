@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
 import ThemePicker from '@/components/ThemePicker';
 import UserAvatar from '@/components/UserAvatar';
@@ -95,6 +96,9 @@ export default function AccountMenu({
               <strong>{name}</strong>
             </div>
           </div>
+          <Link href="/minigame" className="btn btn-outline account-menu-item" onClick={() => setOpen(false)}>
+            {dict.nav.minigame}
+          </Link>
           <button type="button" className="btn btn-outline account-menu-item" onClick={() => openDialog('profile')}>
             {dict.common.profile}
           </button>

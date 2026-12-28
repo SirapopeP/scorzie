@@ -3,7 +3,7 @@ import { getLocalDateKey, isValidDateKey, isValidMonthKey as isCalendarMonthKey 
 export const HISTORY_PAGE_SIZE = 10;
 
 export const HISTORY_STATUSES = ['ALL', 'APPROVED', 'PENDING', 'REJECTED', 'USED'] as const;
-export const HISTORY_MISSION_TYPES = ['ALL', 'DAILY', 'ONE_TIME', 'REWARD'] as const;
+export const HISTORY_MISSION_TYPES = ['ALL', 'DAILY', 'ONE_TIME', 'REWARD', 'CLAW'] as const;
 export const HISTORY_SORTS = ['date-desc', 'date-asc', 'points-desc', 'points-asc'] as const;
 
 export type HistoryStatusFilter = (typeof HISTORY_STATUSES)[number];
@@ -97,7 +97,20 @@ export type FamilyRewardHistoryItem = {
   reward: { title: string };
 };
 
-export type FamilyHistoryItem = FamilyMissionHistoryItem | FamilyRewardHistoryItem;
+export type FamilyClawHistoryItem = {
+  kind: 'claw';
+  id: string;
+  timestamp: Date;
+  pointsCost: number;
+  caught: boolean;
+  dollId: string | null;
+  user: { id: string; name: string };
+};
+
+export type FamilyHistoryItem =
+  | FamilyMissionHistoryItem
+  | FamilyRewardHistoryItem
+  | FamilyClawHistoryItem;
 
 export type FamilyHistoryResult = {
   items: FamilyHistoryItem[];

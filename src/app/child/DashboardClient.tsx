@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { proposeReward, requestRedemption, submitMission } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
@@ -132,6 +133,16 @@ export default function ChildDashboardClient({
   return (
     <div style={{ padding: '2rem 0' }}>
       <BalanceHero balance={pointsBalance} />
+
+      <div className="glass-panel minigame-entry-card">
+        <div>
+          <h2>{dict.dashboard.minigameCardTitle}</h2>
+          <p className="text-muted">{dict.dashboard.minigameCardBody}</p>
+        </div>
+        <Link href="/minigame" className="btn btn-primary">
+          {dict.dashboard.minigameCardCta}
+        </Link>
+      </div>
 
       {error && <div className="error-banner" style={{ marginBottom: '2rem' }}>{error}</div>}
 

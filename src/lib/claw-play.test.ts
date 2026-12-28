@@ -1,0 +1,167 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, describe, it } from 'node:test';
+import { CLAW_PLAY_COST, CLAW_RESET_MS, CLAW_SLOT_COUNT } from './claw/constants.ts';
+import { DOLL_CATALOG } from './claw/dolls.ts';
+
+describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 }, () => {
+  const tempDir = mkdtempSync(join(tmpdir(), 'scorzie-claw-'));
+  const dbPath = join(tempDir, 'test.db');
+  const databaseUrl = `file:${dbPath}`;
+
+  let prisma: typeof import('./prisma.ts').prisma;
+  let startClawPlayForUser: typeof import('./claw/play.ts').startClawPlayForUser;
+  let finishClawPlayForUser: typeof import('./claw/play.ts').finishClawPlayForUser;
+  let loadCabinetState: typeof import('./claw/cabinet.ts').loadCabinetState;
+  let loadDollCollection: typeof import('./claw/play.ts').loadDollCollection;
+  let loadActiveClawPlayId: typeof import('./claw/play.ts').loadActiveClawPlayId;
+  let loadFamilyOverview: typeof import('./overview-data.ts').loadFamilyOverview;
+  let loadFamilyHistory: typeof import('./overview-data.ts').loadFamilyHistory;
+
+  let childId = '';
+  let poorChildId = '';
+
+  before(async () => {
+    process.env.DATABASE_URL = databaseUrl;
+
+    const migrate = spawnSync('npx', ['prisma', 'migrate', 'deploy'], {
+      cwd: process.cwd(),
+      env: { ...process.env, DATABASE_URL: databaseUrl },
+      encoding: 'utf8',
+    });
+    if (migrate.status !== 0) {
+      throw new Error(`prisma migrate deploy failed:\n${migrate.stdout}\n${migrate.stderr}`);
+    }
+
+    ({ prisma } = await import('./prisma.ts'));
+    ({ startClawPlayForUser, finishClawPlayForUser, loadDollCollection, loadActiveClawPlayId } = await import('./claw/play.ts'));
+    ({ loadCabinetState } = await import('./claw/cabinet.ts'));
+    ({ loadFamilyOverview, loadFamilyHistory } = await import('./overview-data.ts'));
+
+    const child = await prisma.user.create({
+      data: { name: 'Child', role: 'CHILD', pointsBalance: 40 },
+    });
+    const poor = await prisma.user.create({
+      data: { name: 'Poor', role: 'CHILD', pointsBalance: 5 },
+    });
+    childId = child.id;
+    poorChildId = poor.id;
+  });
+
+  after(async () => {
+    await prisma?.$disconnect();
+    rmSync(tempDir, { recursive: true, force: true });
+  });
+
+  it('creates an 8-slot cabinet with catalog dolls', async () => {
+    const cabinet = await prisma.$transaction((tx) => loadCabinetState(tx));
+    assert.equal(cabinet.slots.length, CLAW_SLOT_COUNT);
+    assert.equal(cabinet.remainingCount, CLAW_SLOT_COUNT);
+    for (const slot of cabinet.slots) {
+      assert.equal(DOLL_CATALOG.some((doll) => doll.id === slot.dollId), true);
+    }
+    const resetMs = new Date(cabinet.resetsAt).getTime() - new Date(cabinet.resetAt).getTime();
+    assert.equal(resetMs, CLAW_RESET_MS);
+  });
+
+  it('deducts 10 points, writes a ledger row, and rejects insufficient points', async () => {
+    await assert.rejects(
+      () => prisma.$transaction((tx) => startClawPlayForUser(tx, poorChildId)),
+      /Not enough points/,
+    );
+
+    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    assert.equal(started.resumed, false);
+    assert.equal(started.pointsBalance, 30);
+
+    const user = await prisma.user.findUnique({ where: { id: childId } });
+    assert.equal(user?.pointsBalance, 30);
+
+    const ledger = await prisma.transaction.findMany({ where: { userId: childId } });
+    assert.equal(ledger.length, 1);
+    assert.equal(ledger[0]?.amount, -CLAW_PLAY_COST);
+    assert.equal(ledger[0]?.reason, 'Claw machine play');
+
+    const resumed = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    assert.equal(resumed.playId, started.playId);
+    assert.equal(resumed.resumed, true);
+    assert.equal(resumed.pointsBalance, 30);
+    assert.equal(await prisma.$transaction((tx) => loadActiveClawPlayId(tx, childId)), started.playId);
+
+    const missed = await prisma.$transaction((tx) =>
+      finishClawPlayForUser(tx, childId, started.playId, null),
+    );
+    assert.equal(missed.caught, null);
+    assert.equal(await prisma.$transaction((tx) => loadActiveClawPlayId(tx, childId)), null);
+  });
+
+  it('adds a caught doll to the collection without awarding points', async () => {
+    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    const slot = started.cabinet.slots.find((item) => !item.caught);
+    assert.ok(slot);
+
+    const finished = await prisma.$transaction((tx) =>
+      finishClawPlayForUser(tx, childId, started.playId, slot.slotIndex),
+    );
+    assert.equal(finished.caught?.dollId, slot.dollId);
+    assert.equal(finished.caught?.isNew, true);
+    assert.equal(finished.cabinet.remainingCount, CLAW_SLOT_COUNT - 1);
+
+    const user = await prisma.user.findUnique({ where: { id: childId } });
+    assert.equal(user?.pointsBalance, 20);
+
+    const collection = await prisma.$transaction((tx) => loadDollCollection(tx, childId));
+    assert.equal(collection.totalCaught, 1);
+    assert.equal(collection.uniqueOwned, 1);
+    assert.equal(collection.catalogSize, DOLL_CATALOG.length);
+  });
+
+  it('refills immediately after the last doll is caught', async () => {
+    const cabinet = await prisma.$transaction((tx) => loadCabinetState(tx));
+    for (const slot of cabinet.slots.filter((item) => !item.caught)) {
+      await prisma.user.update({
+        where: { id: childId },
+        data: { pointsBalance: { increment: CLAW_PLAY_COST } },
+      });
+      const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+      await prisma.$transaction((tx) =>
+        finishClawPlayForUser(tx, childId, started.playId, slot.slotIndex),
+      );
+    }
+
+    const refilled = await prisma.$transaction((tx) => loadCabinetState(tx));
+    assert.equal(refilled.remainingCount, CLAW_SLOT_COUNT);
+    assert.notEqual(refilled.cycleId, cabinet.cycleId);
+  });
+
+  it('auto-resets the cabinet after 3 hours even if dolls remain', async () => {
+    const before = await prisma.$transaction((tx) => loadCabinetState(tx));
+    const later = new Date(new Date(before.resetsAt).getTime() + 1000);
+    const afterReset = await prisma.$transaction((tx) => loadCabinetState(tx, later));
+    assert.notEqual(afterReset.cycleId, before.cycleId);
+    assert.equal(afterReset.remainingCount, CLAW_SLOT_COUNT);
+  });
+
+  it('counts claw plays in overview spent points and combined history', async () => {
+    const monthKey = new Date().toISOString().slice(0, 7);
+    const overview = await loadFamilyOverview(monthKey);
+    const today = overview.days.find((day) => day.dateKey === overview.todayKey);
+    const childSummary = today?.members.find((member) => member.userId === childId);
+    assert.equal((childSummary?.pointsSpent ?? 0) >= CLAW_PLAY_COST, true);
+
+    const history = await loadFamilyHistory({
+      month: monthKey,
+      date: null,
+      calendarMember: null,
+      member: childId,
+      status: 'ALL',
+      missionType: 'ALL',
+      sort: 'date-desc',
+      page: 1,
+    });
+    assert.equal(history.items.some((item) => item.kind === 'claw'), true);
+  });
+});

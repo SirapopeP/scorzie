@@ -10,6 +10,7 @@ import {
   redemptionPointsCost,
   type CalendarDay,
   type DayMemberSummary,
+  type FamilyClawHistoryItem,
   type FamilyHistoryItem,
   type FamilyHistoryResult,
   type FamilyMissionHistoryItem,
@@ -18,6 +19,7 @@ import {
   type HistorySort,
   type OverviewFilters,
 } from './overview-shared';
+import { CLAW_PLAY_COST } from './claw/constants';
 
 type DailyMissionRow = {
   id: string;
@@ -50,6 +52,14 @@ type HistoryRedemptionRow = {
   pointsCost: number | null;
   user: { id: string; name: string };
   reward: { title: string; pointsCost: number };
+};
+
+type HistoryClawRow = {
+  id: string;
+  userId: string;
+  startedAt: Date;
+  caughtDollId: string | null;
+  user: { id: string; name: string };
 };
 
 type HistorySortRow = {
@@ -130,8 +140,14 @@ function rewardHistorySortPoints(item: FamilyRewardHistoryItem): number {
   return -item.pointsCost;
 }
 
+function historySortPoints(item: FamilyHistoryItem): number {
+  if (item.kind === 'reward') return rewardHistorySortPoints(item);
+  if (item.kind === 'claw') return -item.pointsCost;
+  return missionHistorySortPoints(item);
+}
+
 function historyOccurredAt(item: FamilyHistoryItem): Date {
-  if (item.kind === 'reward') return item.timestamp;
+  if (item.kind === 'reward' || item.kind === 'claw') return item.timestamp;
   if (item.status === 'PENDING') return item.submittedAt;
   return item.reviewedAt ?? item.submittedAt;
 }
@@ -155,7 +171,7 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
   const { start, end } = monthRange(month);
   const dateKeys = listMonthDateKeys(month);
 
-  const [members, dailyMissions, approvedDaily, approvedOneTime, completedCounts, monthRedemptions] =
+  const [members, dailyMissions, approvedDaily, approvedOneTime, completedCounts, monthRedemptions, monthClawPlays] =
     await Promise.all([
       prisma.user.findMany({
         orderBy: { name: 'asc' },
@@ -235,6 +251,16 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
           reward: { select: { pointsCost: true } },
         },
       }),
+      prisma.clawPlay.findMany({
+        where: {
+          startedAt: { gte: start, lt: end },
+        },
+        select: {
+          id: true,
+          userId: true,
+          startedAt: true,
+        },
+      }),
     ]);
 
   const [resolvedDaily, resolvedOneTime] = await Promise.all([
@@ -295,6 +321,13 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
     if (isSpentRedemptionStatus(redemption.status)) {
       summary.pointsSpent += redemptionPointsCost(redemption);
     }
+  }
+
+  for (const play of monthClawPlays) {
+    const dateKey = getLocalDateKey(play.startedAt);
+    const summary = dayMap.get(dateKey)?.get(play.userId);
+    if (!summary) continue;
+    summary.pointsSpent += CLAW_PLAY_COST;
   }
 
   for (const dateKey of dateKeys) {
@@ -358,13 +391,18 @@ function oneTimeDateClause(dateKey: string): Prisma.MissionSubmissionWhereInput 
 }
 
 function includesMissionHistory(filters: OverviewFilters): boolean {
-  if (filters.missionType === 'REWARD') return false;
+  if (filters.missionType === 'REWARD' || filters.missionType === 'CLAW') return false;
   if (filters.status === 'USED') return false;
   return true;
 }
 
 function includesRewardHistory(filters: OverviewFilters): boolean {
   return filters.missionType === 'ALL' || filters.missionType === 'REWARD';
+}
+
+function includesClawHistory(filters: OverviewFilters): boolean {
+  if (filters.status !== 'ALL') return false;
+  return filters.missionType === 'ALL' || filters.missionType === 'CLAW';
 }
 
 function historyWhere(filters: OverviewFilters): Prisma.MissionSubmissionWhereInput {
@@ -451,11 +489,35 @@ function mapRewardHistoryItem(item: HistoryRedemptionRow): FamilyRewardHistoryIt
   };
 }
 
+function clawHistoryWhere(filters: OverviewFilters): Prisma.ClawPlayWhereInput {
+  const where: Prisma.ClawPlayWhereInput = {};
+  if (filters.member) {
+    where.userId = filters.member;
+  }
+  if (filters.date) {
+    const { start, end } = localDayRange(filters.date);
+    where.startedAt = { gte: start, lt: end };
+  }
+  return where;
+}
+
+function mapClawHistoryItem(item: HistoryClawRow): FamilyClawHistoryItem {
+  return {
+    kind: 'claw',
+    id: item.id,
+    timestamp: item.startedAt,
+    pointsCost: CLAW_PLAY_COST,
+    caught: Boolean(item.caughtDollId),
+    dollId: item.caughtDollId,
+    user: item.user,
+  };
+}
+
 function toSortRow(item: FamilyHistoryItem): HistorySortRow {
   return {
     item,
     occurredAt: historyOccurredAt(item),
-    sortPoints: item.kind === 'reward' ? rewardHistorySortPoints(item) : missionHistorySortPoints(item),
+    sortPoints: historySortPoints(item),
   };
 }
 
@@ -486,16 +548,31 @@ async function loadRewardHistoryRows(filters: OverviewFilters): Promise<FamilyRe
   return items.map(mapRewardHistoryItem);
 }
 
+async function loadClawHistoryRows(filters: OverviewFilters): Promise<FamilyClawHistoryItem[]> {
+  if (!includesClawHistory(filters)) return [];
+
+  const items = await prisma.clawPlay.findMany({
+    where: clawHistoryWhere(filters),
+    include: {
+      user: { select: { id: true, name: true } },
+    },
+  });
+  return items.map(mapClawHistoryItem);
+}
+
 async function countHistoryRows(filters: OverviewFilters): Promise<number> {
-  const [missionCount, rewardCount] = await Promise.all([
+  const [missionCount, rewardCount, clawCount] = await Promise.all([
     includesMissionHistory(filters)
       ? prisma.missionSubmission.count({ where: historyWhere(filters) })
       : Promise.resolve(0),
     includesRewardHistory(filters)
       ? prisma.redemption.count({ where: redemptionHistoryWhere(filters) })
       : Promise.resolve(0),
+    includesClawHistory(filters)
+      ? prisma.clawPlay.count({ where: clawHistoryWhere(filters) })
+      : Promise.resolve(0),
   ]);
-  return missionCount + rewardCount;
+  return missionCount + rewardCount + clawCount;
 }
 
 async function loadPagedSingleSourceHistory(
@@ -504,6 +581,27 @@ async function loadPagedSingleSourceHistory(
 ): Promise<FamilyHistoryItem[]> {
   const skip = (page - 1) * HISTORY_PAGE_SIZE;
   const sortByPoints = isPointsSort(filters.sort);
+
+  if (includesClawHistory(filters) && !includesMissionHistory(filters) && !includesRewardHistory(filters)) {
+    const items = await prisma.clawPlay.findMany({
+      where: clawHistoryWhere(filters),
+      include: {
+        user: { select: { id: true, name: true } },
+      },
+      orderBy:
+        filters.sort === 'date-asc'
+          ? [{ startedAt: 'asc' }, { id: 'asc' }]
+          : [{ startedAt: 'desc' }, { id: 'desc' }],
+      ...(sortByPoints ? {} : { skip, take: HISTORY_PAGE_SIZE }),
+    });
+    const mapped = items.map(mapClawHistoryItem);
+    if (!sortByPoints) return mapped;
+    return mapped
+      .map(toSortRow)
+      .sort((left, right) => compareHistoryRows(left, right, filters.sort))
+      .slice(skip, skip + HISTORY_PAGE_SIZE)
+      .map((row) => row.item);
+  }
 
   if (includesMissionHistory(filters) && !includesRewardHistory(filters)) {
     const items = await prisma.missionSubmission.findMany({
@@ -554,17 +652,22 @@ export async function loadFamilyHistory(filters: OverviewFilters): Promise<Famil
   const totalPages = Math.max(1, Math.ceil(total / HISTORY_PAGE_SIZE));
   const page = Math.min(filters.page, totalPages);
   const skip = (page - 1) * HISTORY_PAGE_SIZE;
-  const combinedSources = includesMissionHistory(filters) && includesRewardHistory(filters);
+  const sourceCount = [
+    includesMissionHistory(filters),
+    includesRewardHistory(filters),
+    includesClawHistory(filters),
+  ].filter(Boolean).length;
 
   let pageItems: FamilyHistoryItem[];
-  if (!combinedSources) {
+  if (sourceCount <= 1) {
     pageItems = await loadPagedSingleSourceHistory(filters, page);
   } else {
-    const [missions, rewards] = await Promise.all([
+    const [missions, rewards, claws] = await Promise.all([
       loadMissionHistoryRows(filters),
       loadRewardHistoryRows(filters),
+      loadClawHistoryRows(filters),
     ]);
-    pageItems = [...missions, ...rewards]
+    pageItems = [...missions, ...rewards, ...claws]
       .map(toSortRow)
       .sort((left, right) => compareHistoryRows(left, right, filters.sort))
       .slice(skip, skip + HISTORY_PAGE_SIZE)

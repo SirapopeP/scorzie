@@ -31,6 +31,8 @@ describe('transaction reasons', () => {
       'ขอแลกรางวัล: Snack',
     );
     assert.equal(translateTransactionReason('Manual adjustment', th), 'Manual adjustment');
+    assert.equal(translateTransactionReason('Claw machine play', en), 'Claw machine play');
+    assert.equal(translateTransactionReason('Claw machine play', th), 'เล่นตู้คีบ');
     assert.equal(translateTransactionReason(null, en), null);
   });
 
