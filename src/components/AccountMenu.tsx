@@ -2,20 +2,32 @@
 
 import { useEffect, useId, useRef, useState } from 'react';
 import ThemePicker from '@/components/ThemePicker';
+import UserAvatar from '@/components/UserAvatar';
+import ProfileDialog from '@/components/ProfileDialog';
+import ShareDialog from '@/components/ShareDialog';
 import { logoutUser } from '@/lib/auth-actions';
 import { useI18n } from '@/components/I18nProvider';
 
-export default function MobileAccountMenu({
+export default function AccountMenu({
+  userId,
   name,
   greeting,
+  bio,
+  avatarConfig,
   logoutClassName,
+  variant,
 }: {
+  userId: string;
   name: string;
   greeting: string;
+  bio: string | null;
+  avatarConfig: string | null;
   logoutClassName: string;
+  variant: 'mobile' | 'desktop';
 }) {
   const { dict, t } = useI18n();
   const [open, setOpen] = useState(false);
+  const [dialog, setDialog] = useState<'profile' | 'share' | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuId = useId();
@@ -44,8 +56,13 @@ export default function MobileAccountMenu({
     };
   }, [open]);
 
+  const openDialog = (next: 'profile' | 'share') => {
+    setOpen(false);
+    setDialog(next);
+  };
+
   return (
-    <div className="account-menu" ref={rootRef}>
+    <div className={`account-menu account-menu-${variant}`} ref={rootRef}>
       <button
         ref={triggerRef}
         type="button"
@@ -56,21 +73,13 @@ export default function MobileAccountMenu({
         aria-label={t(dict.common.accountMenuFor, { name })}
         onClick={() => setOpen((current) => !current)}
       >
+        <UserAvatar
+          config={avatarConfig}
+          seed={userId}
+          size={variant === 'mobile' ? 22 : 28}
+          className="account-menu-avatar"
+        />
         <span className="account-menu-trigger-name">{name}</span>
-        <svg
-          width="18"
-          height="18"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="8" r="3.2" />
-          <path d="M5.5 19c.8-3.2 3.2-5 6.5-5s5.7 1.8 6.5 5" />
-        </svg>
       </button>
       {open && (
         <div
@@ -80,9 +89,18 @@ export default function MobileAccountMenu({
           aria-label={dict.common.accountMenu}
         >
           <div className="account-menu-greeting">
-            <span className="account-menu-greeting-label">{greeting}</span>
-            <strong>{name}</strong>
+            <UserAvatar config={avatarConfig} seed={userId} size={40} className="account-menu-avatar" />
+            <div>
+              <span className="account-menu-greeting-label">{greeting}</span>
+              <strong>{name}</strong>
+            </div>
           </div>
+          <button type="button" className="btn btn-outline account-menu-item" onClick={() => openDialog('profile')}>
+            {dict.common.profile}
+          </button>
+          <button type="button" className="btn btn-outline account-menu-item" onClick={() => openDialog('share')}>
+            {dict.common.share}
+          </button>
           <ThemePicker embedded />
           <form action={logoutUser}>
             <button type="submit" className={`btn ${logoutClassName} account-menu-logout`}>
@@ -91,6 +109,16 @@ export default function MobileAccountMenu({
           </form>
         </div>
       )}
+      {dialog === 'profile' && (
+        <ProfileDialog
+          userId={userId}
+          name={name}
+          bio={bio}
+          avatarConfig={avatarConfig}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'share' && <ShareDialog onClose={() => setDialog(null)} />}
     </div>
   );
 }

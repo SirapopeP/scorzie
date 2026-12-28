@@ -1,24 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import ThemePicker from '@/components/ThemePicker';
 import LanguageToggle from '@/components/LanguageToggle';
-import MobileAccountMenu from '@/components/MobileAccountMenu';
+import AccountMenu from '@/components/AccountMenu';
 import MobileBottomNav from '@/components/MobileBottomNav';
 import SmartPolling from '@/components/SmartPolling';
-import { logoutUser } from '@/lib/auth-actions';
 import { getNavItems, type AppRole } from '@/lib/nav';
 import { useI18n } from '@/components/I18nProvider';
 
 export default function AppShell({
   role,
+  userId,
   name,
+  bio,
+  avatarConfig,
   pointsBalance,
   highlightOverview = false,
   children,
 }: {
   role: AppRole;
+  userId: string;
   name: string;
+  bio: string | null;
+  avatarConfig: string | null;
   pointsBalance: number;
   highlightOverview?: boolean;
   children: React.ReactNode;
@@ -29,6 +33,7 @@ export default function AppShell({
   const brandColor = isParent ? 'var(--primary)' : 'var(--secondary)';
   const logoutClassName = isParent ? 'btn-secondary' : 'btn-outline';
   const navItems = getNavItems(role, dict);
+  const greeting = isParent ? dict.common.welcome : dict.common.hi;
 
   return (
     <div className="app-shell">
@@ -53,21 +58,22 @@ export default function AppShell({
             })}
           </nav>
         </div>
-        <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
+        <div className="app-header-desktop-actions">
           {isParent ? (
-            <span>
-              {t(dict.common.welcomeName, { name })} · {pointsBalance} {dict.common.pts}
+            <span className="app-header-desktop-points">
+              {pointsBalance} {dict.common.pts}
             </span>
-          ) : (
-            <span>{t(dict.common.hiName, { name })}</span>
-          )}
+          ) : null}
           <LanguageToggle />
-          <ThemePicker />
-          <form action={logoutUser}>
-            <button type="submit" className={`btn ${logoutClassName}`} style={{ padding: '0.5rem 1rem' }}>
-              {dict.common.logout}
-            </button>
-          </form>
+          <AccountMenu
+            userId={userId}
+            name={name}
+            greeting={greeting}
+            bio={bio}
+            avatarConfig={avatarConfig}
+            logoutClassName={logoutClassName}
+            variant="desktop"
+          />
         </div>
       </header>
 
@@ -80,10 +86,14 @@ export default function AppShell({
             {pointsBalance} {dict.common.pts}
           </span>
           <LanguageToggle compact />
-          <MobileAccountMenu
+          <AccountMenu
+            userId={userId}
             name={name}
-            greeting={isParent ? dict.common.welcome : dict.common.hi}
+            greeting={greeting}
+            bio={bio}
+            avatarConfig={avatarConfig}
             logoutClassName={logoutClassName}
+            variant="mobile"
           />
         </div>
       </header>

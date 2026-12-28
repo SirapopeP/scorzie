@@ -1,0 +1,2 @@
+export const PROFILE_NAME_MAX_LENGTH = 40;
+export const PROFILE_BIO_MAX_LENGTH = 160;

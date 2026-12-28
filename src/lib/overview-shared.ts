@@ -38,6 +38,7 @@ export type OverviewMember = {
   role: string;
   pointsBalance: number;
   completedMissions: number;
+  avatarConfig: string | null;
 };
 
 export type DayMemberSummary = {

@@ -5,12 +5,15 @@ import { createFamilyMember, deleteFamilyMember, updateFamilyMember } from '@/li
 import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
+import UserAvatar from '@/components/UserAvatar';
 
 type Member = {
   id: string;
   name: string;
   role: string;
   hasPin: boolean;
+  bio: string | null;
+  avatarConfig: string | null;
 };
 
 export default function FamilyClient({ members }: { members: Member[] }) {
@@ -112,10 +115,20 @@ export default function FamilyClient({ members }: { members: Member[] }) {
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {members.map((member) => (
           <div key={member.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-            <div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{member.name}</div>
-              <div className="text-muted">
-                {member.role === 'PARENT' ? dict.common.parent : dict.common.child} · {member.hasPin ? dict.family.pinSet : dict.family.noPin}
+            <div className="family-member-identity">
+              <UserAvatar
+                config={member.avatarConfig}
+                seed={member.id}
+                size={48}
+                title={member.name}
+                className="family-member-avatar"
+              />
+              <div>
+                <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{member.name}</div>
+                <div className="text-muted">
+                  {member.role === 'PARENT' ? dict.common.parent : dict.common.child} · {member.hasPin ? dict.family.pinSet : dict.family.noPin}
+                </div>
+                {member.bio ? <p className="family-member-bio">{member.bio}</p> : null}
               </div>
             </div>
             <div style={{ display: 'flex', gap: '0.5rem' }}>

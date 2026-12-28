@@ -56,6 +56,8 @@ async function computeSyncVersion(): Promise<string> {
         pointsBalance: true,
         theme: true,
         colorMode: true,
+        bio: true,
+        avatarConfig: true,
       },
     }),
     prisma.mission.findMany({

@@ -14,7 +14,14 @@ export default async function ChildLayout({
   }
 
   return (
-    <AppShell role="CHILD" name={session.name} pointsBalance={session.pointsBalance}>
+    <AppShell
+      role="CHILD"
+      userId={session.id}
+      name={session.name}
+      bio={session.bio}
+      avatarConfig={session.avatarConfig}
+      pointsBalance={session.pointsBalance}
+    >
       {children}
     </AppShell>
   );

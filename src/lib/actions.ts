@@ -9,6 +9,8 @@ import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
 import { attachAwardedPointsForUser } from './awarded-points-resolve';
 import { namedUserSelect, publicUserSelect } from './public-user';
+import { applyMyProfile } from './profile';
+import type { ProfileUpdateInput } from './profile-validation';
 import { loadManagedMissions, loadMyMissionBoard } from './mission-queries';
 import { loadScopedRedemptions } from './redemption-queries';
 import { invalidateSyncVersion } from './sync-version';
@@ -58,6 +60,12 @@ export async function updateThemePreference(data: { theme: string; colorMode: st
   revalidateApp();
 }
 
+export async function updateMyProfile(data: ProfileUpdateInput) {
+  const session = await requireSession();
+  await applyMyProfile(session.id, data);
+  revalidateApp();
+}
+
 // --- Users ---
 export async function getUsers() {
   await requireParent();
@@ -69,6 +77,8 @@ export async function getUsers() {
       role: true,
       pointsBalance: true,
       pin: true,
+      bio: true,
+      avatarConfig: true,
     },
   }).then((users) =>
     users.map((user) => ({
@@ -77,6 +87,8 @@ export async function getUsers() {
       role: user.role,
       pointsBalance: user.pointsBalance,
       hasPin: Boolean(user.pin),
+      bio: user.bio,
+      avatarConfig: user.avatarConfig,
     })),
   );
 }

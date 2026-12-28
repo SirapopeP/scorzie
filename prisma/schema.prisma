@@ -14,6 +14,8 @@ model User {
   pointsBalance Int     @default(0)
   theme         String  @default("sky-cloud")
   colorMode     String  @default("SYSTEM") // LIGHT | DARK | SYSTEM
+  bio           String?
+  avatarConfig  String? // JSON avatar customization
 
   transactions         Transaction[] @relation("TransactionUser")
   createdTransactions  Transaction[] @relation("TransactionCreatedBy")

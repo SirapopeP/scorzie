@@ -6,6 +6,7 @@ import { describe, it } from 'node:test';
 const ACTIONS_PATH = join(process.cwd(), 'src/lib/actions.ts');
 const WRITE_ACTIONS = [
   'updateThemePreference',
+  'updateMyProfile',
   'createFamilyMember',
   'updateFamilyMember',
   'deleteFamilyMember',
