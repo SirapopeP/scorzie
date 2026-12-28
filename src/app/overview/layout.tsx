@@ -16,7 +16,10 @@ export default async function OverviewLayout({
   return (
     <AppShell
       role={session.role}
+      userId={session.id}
       name={session.name}
+      bio={session.bio}
+      avatarConfig={session.avatarConfig}
       pointsBalance={session.pointsBalance}
       highlightOverview
     >

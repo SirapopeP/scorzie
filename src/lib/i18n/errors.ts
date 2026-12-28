@@ -5,6 +5,9 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Something went wrong': 'somethingWentWrong',
   'Setup is already complete': 'setupAlreadyComplete',
   'Name is required': 'nameRequired',
+  'Name must be at most 40 characters': 'nameTooLong',
+  'Bio must be at most 160 characters': 'bioTooLong',
+  'Invalid avatar configuration': 'invalidAvatar',
   'User not found': 'userNotFound',
   'This parent account needs a PIN. Ask another parent to set one, or complete PIN setup.':
     'parentNeedsPin',

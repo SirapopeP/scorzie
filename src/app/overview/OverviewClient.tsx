@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import StatusBadge from '@/components/StatusBadge';
+import UserAvatar from '@/components/UserAvatar';
 import { useI18n } from '@/components/I18nProvider';
 import { getFamilyWeekday } from '@/lib/dates';
 import {
@@ -434,6 +435,13 @@ export default function OverviewClient({
               onClick={() => toggleMember(member.id)}
             >
               <div className="overview-member-toggle-heading">
+                <UserAvatar
+                  config={member.avatarConfig}
+                  seed={member.id}
+                  size={28}
+                  title={member.name}
+                  className="overview-member-avatar"
+                />
                 <span className="overview-member-dot" style={{ background: memberColor(index) }} />
                 <span className="text-muted">{member.role === 'PARENT' ? dict.common.parent : dict.common.child}</span>
               </div>

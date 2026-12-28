@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { createInitialParent, loginUser, setupLegacyParentPin, type LoginProfile } from '@/lib/auth-actions';
 import { COLOR_MODE_STORAGE_KEY, THEME_STORAGE_KEY } from '@/lib/theme';
 import { useI18n } from '@/components/I18nProvider';
+import UserAvatar from '@/components/UserAvatar';
 
 function isRedirectError(error: unknown) {
   if (typeof error !== 'object' || error === null) return false;
@@ -181,9 +182,13 @@ export default function LoginView({
                 }}
                 onClick={() => handleSelectUser(user)}
               >
-                <div style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>
-                  {user.role === 'PARENT' ? '👑' : '⭐'}
-                </div>
+                <UserAvatar
+                  config={user.avatarConfig}
+                  seed={user.id}
+                  size={96}
+                  title={user.name}
+                  className="login-user-avatar"
+                />
                 {user.name}
               </button>
             ))}

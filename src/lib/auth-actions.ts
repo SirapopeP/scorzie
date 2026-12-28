@@ -18,6 +18,7 @@ export type LoginProfile = {
   role: 'PARENT' | 'CHILD';
   hasPin: boolean;
   needsPinSetup: boolean;
+  avatarConfig: string | null;
 };
 
 export async function getSession() {
@@ -34,7 +35,7 @@ export async function getLoginProfiles(): Promise<LoginProfile[]> {
 
   const users = await prisma.user.findMany({
     orderBy: { name: 'asc' },
-    select: { id: true, name: true, role: true, pin: true },
+    select: { id: true, name: true, role: true, pin: true, avatarConfig: true },
   });
 
   return users
@@ -47,6 +48,7 @@ export async function getLoginProfiles(): Promise<LoginProfile[]> {
       role: user.role,
       hasPin: Boolean(user.pin),
       needsPinSetup: user.role === 'PARENT' && !user.pin,
+      avatarConfig: user.avatarConfig,
     }));
 }
 

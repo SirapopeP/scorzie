@@ -19,6 +19,8 @@ export type SessionUser = {
   hasPin: boolean;
   theme: string;
   colorMode: string;
+  bio: string | null;
+  avatarConfig: string | null;
 };
 
 async function shouldUseSecureCookies(): Promise<boolean> {
@@ -85,6 +87,8 @@ const loadSessionUser = cache(async (userId: string, role: SessionRole): Promise
       pointsBalance: true,
       theme: true,
       colorMode: true,
+      bio: true,
+      avatarConfig: true,
     },
   });
 
@@ -103,6 +107,8 @@ const loadSessionUser = cache(async (userId: string, role: SessionRole): Promise
     hasPin: Boolean(user.pin),
     theme: user.theme,
     colorMode: user.colorMode,
+    bio: user.bio,
+    avatarConfig: user.avatarConfig,
   };
 });
 

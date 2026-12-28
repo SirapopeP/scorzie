@@ -164,6 +164,7 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
           name: true,
           role: true,
           pointsBalance: true,
+          avatarConfig: true,
         },
       }),
       prisma.mission.findMany({
