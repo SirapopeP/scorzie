@@ -15,8 +15,11 @@ import DashboardMissions, { type DashboardMissionCard } from '@/components/Dashb
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
+import TimePoolCard from '@/components/TimePoolCard';
+import TimeBonusBadge from '@/components/TimeBonusBadge';
 import CategoryBadge from '@/components/CategoryBadge';
 import Modal from '@/components/Modal';
+import type { TimePoolView } from '@/lib/time-pool';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
@@ -30,7 +33,7 @@ type Redemption = {
   usedBy?: { name: string } | null;
   userId?: string;
   pointsCost?: number | null;
-  reward: { title: string; pointsCost: number };
+  reward: { title: string; pointsCost: number; timeMinutes?: number };
   user: { id?: string; name: string };
 };
 type PendingMission = {
@@ -53,6 +56,7 @@ type Reward = {
   id: string;
   title: string;
   pointsCost: number;
+  timeMinutes?: number;
   isActive: boolean;
   category?: { slug?: string; name: string } | null;
 };
@@ -73,6 +77,7 @@ export default function DashboardClient({
   myRedemptions,
   myTransactions,
   storeRewards,
+  timePool,
 }: {
   currentUser: User;
   familyMembers: User[];
@@ -87,6 +92,7 @@ export default function DashboardClient({
   myRedemptions: Redemption[];
   myTransactions: Transaction[];
   storeRewards: Reward[];
+  timePool: TimePoolView;
 }) {
   const { dict, t, getErrorMessage, formatDateTime, formatDate, translateReason } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
@@ -102,6 +108,7 @@ export default function DashboardClient({
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
   const [missionNotes, setMissionNotes] = useState<Record<string, string>>({});
   const [submittingMissionId, setSubmittingMissionId] = useState<string | null>(null);
+  const [notice, setNotice] = useState('');
 
   const otherPendingRedemptions = pendingRedemptions.filter((redemption) => redemption.user.id !== currentUser.id && redemption.userId !== currentUser.id);
   const ownPendingRedemptions = pendingRedemptions.filter((redemption) => redemption.user.id === currentUser.id || redemption.userId === currentUser.id);
@@ -149,8 +156,12 @@ export default function DashboardClient({
 
   const handleMarkUsed = async (id: string) => {
     setError('');
+    setNotice('');
     try {
-      await markRedemptionUsed(id);
+      const result = await markRedemptionUsed(id);
+      if (result.addedMinutes > 0) {
+        setNotice(t(dict.timePool.addedToPool, { minutes: result.addedMinutes }));
+      }
       refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -208,6 +219,11 @@ export default function DashboardClient({
           {error}
         </div>
       )}
+      {notice && (
+        <div className="glass-panel" style={{ marginBottom: '2rem', padding: '1rem 1.25rem', border: '1px solid var(--success)', color: 'var(--success)', fontWeight: 700 }}>
+          {notice}
+        </div>
+      )}
 
       <div className="glass-panel minigame-entry-card">
         <div>
@@ -221,7 +237,10 @@ export default function DashboardClient({
 
       {tab === 'mine' && (
         <div>
-          <BalanceHero balance={currentUser.pointsBalance} />
+          <div className="dashboard-hero-grid">
+            <BalanceHero balance={currentUser.pointsBalance} />
+            <TimePoolCard pool={timePool} />
+          </div>
 
           <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
@@ -244,6 +263,7 @@ export default function DashboardClient({
               {readyToUseMine.map((redemption) => (
                 <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
                   <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
+                  <TimeBonusBadge minutes={redemption.reward.timeMinutes} />
                   <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>{dict.dashboard.readyToUse}</div>
                   <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
                     {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
@@ -291,7 +311,10 @@ export default function DashboardClient({
                     <div style={{ marginBottom: '0.5rem' }}>
                       <CategoryBadge category={reward.category} />
                     </div>
-                    <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} {dict.common.pts}</div>
+                    <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '0.4rem' }}>{reward.pointsCost} {dict.common.pts}</div>
+                    <div style={{ marginBottom: '1.1rem' }}>
+                      <TimeBonusBadge minutes={reward.timeMinutes} />
+                    </div>
                     <button
                       className="btn btn-secondary"
                       style={{ marginTop: 'auto' }}
@@ -386,6 +409,7 @@ export default function DashboardClient({
                   <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '1rem', background: 'var(--panel)', padding: '1rem', borderRadius: '8px', flexWrap: 'wrap' }}>
                     <div>
                       {t(dict.dashboard.canUseReward, { name: redemption.user.name, title: redemption.reward.title })}
+                      <TimeBonusBadge minutes={redemption.reward.timeMinutes} />
                       <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
                         {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
                       </div>

@@ -6,6 +6,8 @@ import Modal from '@/components/Modal';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 import UserAvatar from '@/components/UserAvatar';
+import FamilyTimePoolPanel from '@/components/FamilyTimePoolPanel';
+import type { TimePoolView } from '@/lib/time-pool';
 
 type Member = {
   id: string;
@@ -16,7 +18,13 @@ type Member = {
   avatarConfig: string | null;
 };
 
-export default function FamilyClient({ members }: { members: Member[] }) {
+export default function FamilyClient({
+  members,
+  timePools,
+}: {
+  members: Member[];
+  timePools: Record<string, TimePoolView>;
+}) {
   const { dict, t, getErrorMessage } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
   const [name, setName] = useState('');
@@ -114,7 +122,8 @@ export default function FamilyClient({ members }: { members: Member[] }) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {members.map((member) => (
-          <div key={member.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          <div key={member.id} className="glass-panel family-member-card" style={{ padding: '1.5rem' }}>
+            <div className="family-member-main">
             <div className="family-member-identity">
               <UserAvatar
                 config={member.avatarConfig}
@@ -159,6 +168,10 @@ export default function FamilyClient({ members }: { members: Member[] }) {
                 {dict.common.delete}
               </button>
             </div>
+            </div>
+            {timePools[member.id] && (
+              <FamilyTimePoolPanel memberName={member.name} pool={timePools[member.id]} />
+            )}
           </div>
         ))}
       </div>

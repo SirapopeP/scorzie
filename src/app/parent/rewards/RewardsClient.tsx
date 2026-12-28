@@ -6,6 +6,7 @@ import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
 import Modal from '@/components/Modal';
+import TimeBonusBadge from '@/components/TimeBonusBadge';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
@@ -13,6 +14,7 @@ type Reward = {
   id: string;
   title: string;
   pointsCost: number;
+  timeMinutes: number;
   isActive: boolean;
   categoryId?: string | null;
   proposedById?: string | null;
@@ -24,12 +26,14 @@ type RewardForm = {
   title: string;
   pointsCost: number;
   categoryId: string;
+  timeMinutes: number;
 };
 
 const emptyForm: RewardForm = {
   title: '',
   pointsCost: 10,
   categoryId: '',
+  timeMinutes: 0,
 };
 
 function categoriesForForm(categories: CategoryOption[], reward?: Reward | null) {
@@ -88,6 +92,7 @@ export default function RewardsClient({
         title: createForm.title,
         pointsCost: createForm.pointsCost,
         categoryId: createForm.categoryId || null,
+        timeMinutes: createForm.timeMinutes,
       });
       setCreateForm(emptyForm);
       refreshAfterMutation();
@@ -108,6 +113,7 @@ export default function RewardsClient({
         title: editForm.title,
         pointsCost: editForm.pointsCost,
         categoryId: editForm.categoryId || null,
+        timeMinutes: editForm.timeMinutes,
       });
       setEditingId(null);
       setEditForm(emptyForm);
@@ -146,6 +152,7 @@ export default function RewardsClient({
       title: reward.title,
       pointsCost: reward.pointsCost,
       categoryId: reward.categoryId ?? '',
+      timeMinutes: reward.timeMinutes ?? 0,
     });
     setError('');
   };
@@ -175,6 +182,7 @@ export default function RewardsClient({
                   </div>
                   <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.25rem' }}>
                     {reward.pointsCost} {dict.common.pts}{' '}
+                    <TimeBonusBadge minutes={reward.timeMinutes} />{' '}
                     <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal' }}>
                       {t(dict.rewards.proposedBy, { name: reward.proposedBy?.name ?? '' })}
                     </span>
@@ -212,6 +220,18 @@ export default function RewardsClient({
               </p>
             )}
           </div>
+          <div>
+            <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.timeBonusMinutes}</label>
+            <input
+              type="number"
+              min="0"
+              max="1440"
+              className="input-field"
+              value={createForm.timeMinutes}
+              onChange={(e) => setCreateForm({ ...createForm, timeMinutes: Number(e.target.value) })}
+            />
+            <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>{dict.rewards.timeBonusHint}</p>
+          </div>
           <button type="submit" className="btn btn-primary" disabled={loading} style={{ justifySelf: 'start' }}>
             {loading ? dict.rewards.creating : dict.rewards.create}
           </button>
@@ -230,6 +250,7 @@ export default function RewardsClient({
               </div>
               <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.25rem' }}>
                 {reward.pointsCost} {dict.common.pts}
+                <TimeBonusBadge minutes={reward.timeMinutes} />
                 {reward.proposedById && (
                   <span style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', fontWeight: 'normal', marginLeft: '0.5rem' }}>
                     {t(dict.rewards.proposedByParen, { name: reward.proposedBy?.name ?? '' })}
@@ -279,6 +300,18 @@ export default function RewardsClient({
                     {t(dict.missions.defaultPointsHint, { points: selectedEditCategory.defaultPoints })}
                   </p>
                 )}
+              </div>
+              <div>
+                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.rewards.timeBonusMinutes}</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="1440"
+                  className="input-field"
+                  value={editForm.timeMinutes}
+                  onChange={(e) => setEditForm({ ...editForm, timeMinutes: Number(e.target.value) })}
+                />
+                <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>{dict.rewards.timeBonusHint}</p>
               </div>
             </div>
             <div className="modal-footer">

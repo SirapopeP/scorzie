@@ -3,7 +3,7 @@
 import { prisma } from './prisma';
 import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
-import { getMissionDateKey } from './dates';
+import { getLocalDateKey, getMissionDateKey } from './dates';
 import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
 import { attachAwardedPointsForUser } from './awarded-points-resolve';
@@ -14,6 +14,12 @@ import { loadManagedMissions, loadMyMissionBoard } from './mission-queries';
 import { loadScopedRedemptions } from './redemption-queries';
 import { decrementUserPointsIfEnough, incrementUserPoints } from './points';
 import { revalidateApp } from './revalidate-app';
+import { parseTimeBonusMinutes } from './time-pool';
+import {
+  addTimePoolBonusMinutes,
+  createDefaultTimePool,
+  removeTimePoolBonusMinutes,
+} from './time-pool-store';
 import {
   missionApprovedReason,
   redemptionRefundAmount,
@@ -113,12 +119,15 @@ export async function createFamilyMember(data: {
     if (pinError) throw new Error(pinError);
   }
 
-  await prisma.user.create({
-    data: {
-      name,
-      role: data.role,
-      pin: pin ? await hashPin(pin) : null,
-    },
+  await prisma.$transaction(async (tx) => {
+    const member = await tx.user.create({
+      data: {
+        name,
+        role: data.role,
+        pin: pin ? await hashPin(pin) : null,
+      },
+    });
+    await createDefaultTimePool(tx, member.id);
   });
 
   revalidateApp();
@@ -333,6 +342,7 @@ export async function createReward(data: {
   pointsCost: number;
   imageUrl?: string;
   categoryId?: string | null;
+  timeMinutes?: number;
 }) {
   await requireParent();
   const title = data.title.trim();
@@ -341,6 +351,7 @@ export async function createReward(data: {
     throw new Error('Points cost must be greater than 0');
   }
 
+  const timeMinutes = parseTimeBonusMinutes(data.timeMinutes);
   const categoryId = await resolveCategoryId(data.categoryId, 'REWARD');
 
   await prisma.reward.create({
@@ -349,6 +360,7 @@ export async function createReward(data: {
       pointsCost: data.pointsCost,
       imageUrl: data.imageUrl,
       categoryId,
+      timeMinutes,
     },
   });
   revalidateApp();
@@ -359,6 +371,7 @@ export async function updateReward(data: {
   title: string;
   pointsCost: number;
   categoryId?: string | null;
+  timeMinutes?: number;
 }) {
   await requireParent();
   if (!data.id?.trim()) throw new Error('Reward is required');
@@ -372,6 +385,7 @@ export async function updateReward(data: {
     throw new Error('Points cost must be greater than 0');
   }
 
+  const timeMinutes = parseTimeBonusMinutes(data.timeMinutes);
   const categoryId = await resolveCategoryId(data.categoryId, 'REWARD', reward.categoryId);
 
   await prisma.reward.update({
@@ -380,6 +394,7 @@ export async function updateReward(data: {
       title,
       pointsCost: data.pointsCost,
       categoryId,
+      timeMinutes,
     },
   });
   revalidateApp();
@@ -518,51 +533,75 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
 export async function markRedemptionUsed(id: string) {
   const parent = await requireParent();
 
-  const redemption = await prisma.redemption.findUnique({ where: { id } });
-  if (!redemption) throw new Error('Redemption not found');
-  if (redemption.status !== 'APPROVED') {
-    throw new Error('Only approved rewards can be marked as used');
-  }
-  if (redemption.usedAt) {
-    throw new Error('This reward is already marked as used');
-  }
+  const addedMinutes = await prisma.$transaction(async (tx) => {
+    const redemption = await tx.redemption.findUnique({
+      where: { id },
+      include: { reward: { select: { timeMinutes: true } } },
+    });
+    if (!redemption) throw new Error('Redemption not found');
+    if (redemption.status !== 'APPROVED') {
+      throw new Error('Only approved rewards can be marked as used');
+    }
+    if (redemption.usedAt) {
+      throw new Error('This reward is already marked as used');
+    }
 
-  const marked = await prisma.redemption.updateMany({
-    where: { id, status: 'APPROVED', usedAt: null },
-    data: {
-      usedAt: new Date(),
-      usedById: parent.id,
-    },
+    const usedAt = new Date();
+    const marked = await tx.redemption.updateMany({
+      where: { id, status: 'APPROVED', usedAt: null },
+      data: {
+        usedAt,
+        usedById: parent.id,
+      },
+    });
+    if (marked.count !== 1) {
+      throw new Error('This reward is already marked as used');
+    }
+
+    const timeMinutes = redemption.reward.timeMinutes;
+    if (timeMinutes > 0) {
+      await addTimePoolBonusMinutes(tx, redemption.userId, timeMinutes, usedAt);
+    }
+    return timeMinutes;
   });
-  if (marked.count !== 1) {
-    throw new Error('This reward is already marked as used');
-  }
 
   revalidateApp();
+  return { addedMinutes };
 }
 
 export async function undoRedemptionUsed(id: string) {
   await requireParent();
 
-  const redemption = await prisma.redemption.findUnique({ where: { id } });
-  if (!redemption) throw new Error('Redemption not found');
-  if (redemption.status !== 'APPROVED') {
-    throw new Error('Only approved rewards can be marked as unused');
-  }
-  if (!redemption.usedAt) {
-    throw new Error('This reward is already ready to use');
-  }
+  await prisma.$transaction(async (tx) => {
+    const redemption = await tx.redemption.findUnique({
+      where: { id },
+      include: { reward: { select: { timeMinutes: true } } },
+    });
+    if (!redemption) throw new Error('Redemption not found');
+    if (redemption.status !== 'APPROVED') {
+      throw new Error('Only approved rewards can be marked as unused');
+    }
+    if (!redemption.usedAt) {
+      throw new Error('This reward is already ready to use');
+    }
 
-  const unmarked = await prisma.redemption.updateMany({
-    where: { id, status: 'APPROVED', usedAt: { not: null } },
-    data: {
-      usedAt: null,
-      usedById: null,
-    },
+    const usedAt = redemption.usedAt;
+    const unmarked = await tx.redemption.updateMany({
+      where: { id, status: 'APPROVED', usedAt: { not: null } },
+      data: {
+        usedAt: null,
+        usedById: null,
+      },
+    });
+    if (unmarked.count !== 1) {
+      throw new Error('This reward is already ready to use');
+    }
+
+    const timeMinutes = redemption.reward.timeMinutes;
+    if (timeMinutes > 0 && getLocalDateKey(usedAt) === getLocalDateKey()) {
+      await removeTimePoolBonusMinutes(tx, redemption.userId, timeMinutes);
+    }
   });
-  if (unmarked.count !== 1) {
-    throw new Error('This reward is already ready to use');
-  }
 
   revalidateApp();
 }

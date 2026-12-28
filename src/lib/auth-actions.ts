@@ -75,7 +75,7 @@ export async function createInitialParent(data: {
       return null;
     }
 
-    return tx.user.create({
+    const created = await tx.user.create({
       data: {
         name,
         role: 'PARENT',
@@ -84,6 +84,10 @@ export async function createInitialParent(data: {
         colorMode: isColorMode(data.colorMode) ? data.colorMode : DEFAULT_COLOR_MODE,
       },
     });
+    await tx.timePool.create({
+      data: { userId: created.id },
+    });
+    return created;
   });
 
   if (!parent) {
