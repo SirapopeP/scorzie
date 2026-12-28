@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { finishClawPlay, getClawCabinetState, startClawPlay } from '@/lib/claw-actions';
 import { CLAW_PLAY_COST } from '@/lib/claw/constants';
+import { formatClawCountdown, remainingUntilReset } from '@/lib/claw/countdown';
 import type { CaughtDollResult, ClawCabinetState } from '@/lib/claw/types';
 import { GAME_STATE } from '@/components/minigame/game/config';
 import { useClawStore } from '@/components/minigame/game/store';
@@ -13,14 +14,7 @@ import CatchCelebration from '@/components/minigame/CatchCelebration';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
-function formatCountdown(ms: number, hoursLabel: string, minutesLabel: string, soonLabel: string) {
-  if (ms <= 0) return soonLabel;
-  const totalMinutes = Math.max(1, Math.ceil(ms / 60000));
-  const hours = Math.floor(totalMinutes / 60);
-  const minutes = totalMinutes % 60;
-  if (hours <= 0) return `${minutes} ${minutesLabel}`;
-  return `${hours} ${hoursLabel} ${minutes} ${minutesLabel}`;
-}
+const CATCH_SETTLE_MS = 1800;
 
 export default function MinigamePlayClient({
   initialCabinet,
@@ -35,13 +29,26 @@ export default function MinigamePlayClient({
   const refreshAfterMutation = useRefreshAfterMutation();
   const gameState = useClawStore((state) => state.gameState);
   const roundActive = useClawStore((state) => state.roundActive);
+  const caughtSlotIndex = useClawStore((state) => state.caughtSlotIndex);
   const beginRound = useClawStore((state) => state.beginRound);
   const requestGrab = useClawStore((state) => state.requestGrab);
   const consumeCatch = useClawStore((state) => state.consumeCatch);
   const syncCabinet = useClawStore((state) => state.syncCabinet);
+  const resetSession = useClawStore((state) => state.resetSession);
 
   const [cabinet, setCabinet] = useState(initialCabinet);
   const [pointsBalance, setPointsBalance] = useState(initialPoints);
+  const [cabinetSource, setCabinetSource] = useState(initialCabinet);
+  const [pointsSource, setPointsSource] = useState(initialPoints);
+
+  if (initialCabinet !== cabinetSource) {
+    setCabinetSource(initialCabinet);
+    setCabinet(initialCabinet);
+  }
+  if (initialPoints !== pointsSource) {
+    setPointsSource(initialPoints);
+    setPointsBalance(initialPoints);
+  }
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [caught, setCaught] = useState<CaughtDollResult | null>(null);
@@ -50,15 +57,22 @@ export default function MinigamePlayClient({
   const sawBusyRef = useRef(false);
   const playIdRef = useRef<string | null>(initialPlayId);
   const resumedPlayRef = useRef<string | null>(null);
+  const expiredResetKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     syncCabinet(cabinet);
-  }, [cabinet, syncCabinet]);
+  }, [cabinet, roundActive, syncCabinet]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(timer);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      resetSession();
+    };
+  }, [resetSession]);
 
   const refreshCabinet = useCallback(async () => {
     const next = await getClawCabinetState();
@@ -66,12 +80,22 @@ export default function MinigamePlayClient({
   }, []);
 
   useEffect(() => {
-    const remaining = new Date(cabinet.resetsAt).getTime() - Date.now();
+    const remaining = remainingUntilReset(cabinet.resetsAt, Date.now());
+    if (remaining > 0) {
+      expiredResetKeyRef.current = null;
+      const timeout = window.setTimeout(() => {
+        void refreshCabinet();
+      }, remaining);
+      return () => window.clearTimeout(timeout);
+    }
+
+    if (expiredResetKeyRef.current === cabinet.resetsAt) return;
+    expiredResetKeyRef.current = cabinet.resetsAt;
     const timeout = window.setTimeout(() => {
       void refreshCabinet();
-    }, Math.max(0, remaining));
+    }, 0);
     return () => window.clearTimeout(timeout);
-  }, [cabinet.resetsAt, refreshCabinet]);
+  }, [cabinet.resetsAt, now, refreshCabinet]);
 
   const finishRound = useCallback(async () => {
     const activePlayId = playIdRef.current;
@@ -79,13 +103,15 @@ export default function MinigamePlayClient({
     finishingRef.current = true;
     setBusy(true);
     try {
-      const slotIndex = consumeCatch();
+      const slotIndex = useClawStore.getState().caughtSlotIndex;
       const result = await finishClawPlay(activePlayId, slotIndex);
       setCabinet(result.cabinet);
       setCaught(result.caught);
       playIdRef.current = null;
+      consumeCatch();
       refreshAfterMutation();
     } catch (err) {
+      consumeCatch();
       setError(getErrorMessage(err));
     } finally {
       finishingRef.current = false;
@@ -114,10 +140,18 @@ export default function MinigamePlayClient({
       sawBusyRef.current = true;
       return;
     }
-    if (sawBusyRef.current) {
+    if (!sawBusyRef.current) return;
+
+    if (caughtSlotIndex != null) {
       void finishRound();
+      return;
     }
-  }, [finishRound, gameState, roundActive]);
+
+    const timeout = window.setTimeout(() => {
+      void finishRound();
+    }, CATCH_SETTLE_MS);
+    return () => window.clearTimeout(timeout);
+  }, [caughtSlotIndex, finishRound, gameState, roundActive]);
 
   const handleAction = useCallback(async () => {
     if (busy) return;
@@ -162,14 +196,20 @@ export default function MinigamePlayClient({
   });
 
   const countdown = useMemo(() => {
-    const remaining = new Date(cabinet.resetsAt).getTime() - now;
-    return formatCountdown(
-      remaining,
-      dict.minigame.hoursShort,
-      dict.minigame.minutesShort,
-      dict.minigame.resetSoon,
-    );
-  }, [cabinet.resetsAt, dict.minigame.hoursShort, dict.minigame.minutesShort, dict.minigame.resetSoon, now]);
+    return formatClawCountdown(remainingUntilReset(cabinet.resetsAt, now), {
+      hours: dict.minigame.hoursShort,
+      minutes: dict.minigame.minutesShort,
+      seconds: dict.minigame.secondsShort,
+      soon: dict.minigame.resetSoon,
+    });
+  }, [
+    cabinet.resetsAt,
+    dict.minigame.hoursShort,
+    dict.minigame.minutesShort,
+    dict.minigame.resetSoon,
+    dict.minigame.secondsShort,
+    now,
+  ]);
 
   const canPlay =
     !busy &&
@@ -184,9 +224,14 @@ export default function MinigamePlayClient({
   return (
     <div className="minigame-page">
       <div className="minigame-toolbar">
-        <div>
-          <h1>{dict.minigame.title}</h1>
-          <p className="text-muted">{dict.minigame.subtitle}</p>
+        <div className="minigame-toolbar-copy">
+          <Link href="/" className="btn btn-outline minigame-exit-btn" data-testid="minigame-exit">
+            {dict.minigame.exitHome}
+          </Link>
+          <div>
+            <h1>{dict.minigame.title}</h1>
+            <p className="text-muted">{dict.minigame.subtitle}</p>
+          </div>
         </div>
         <div className="minigame-toolbar-actions">
           <Link href="/minigame/collection" className="btn btn-outline">
@@ -202,7 +247,7 @@ export default function MinigamePlayClient({
             <div className="minigame-chip">
               {pointsBalance} {dict.common.pts}
             </div>
-            <div className="minigame-chip">
+            <div className="minigame-chip" data-testid="claw-reset-countdown" suppressHydrationWarning>
               {t(dict.minigame.resetsIn, { time: countdown })}
             </div>
             <div className="minigame-chip">

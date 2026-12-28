@@ -117,6 +117,35 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
     assert.equal(collection.totalCaught, 1);
     assert.equal(collection.uniqueOwned, 1);
     assert.equal(collection.catalogSize, DOLL_CATALOG.length);
+
+    const persistedCatch = await prisma.dollCatch.findFirst({
+      where: { userId: childId, dollId: slot.dollId },
+    });
+    assert.ok(persistedCatch);
+
+    const persistedSlot = await prisma.clawCabinetSlot.findFirst({
+      where: { slotIndex: slot.slotIndex, cycleId: started.cabinet.cycleId },
+    });
+    assert.equal(persistedSlot?.caught, true);
+    assert.equal(persistedSlot?.caughtById, childId);
+  });
+
+  it('does not respawn a caught slot when the cabinet is loaded again', async () => {
+    const beforeReload = await prisma.$transaction((tx) => loadCabinetState(tx));
+    const caughtSlots = beforeReload.slots.filter((item) => item.caught);
+    assert.equal(caughtSlots.length >= 1, true);
+
+    const reloaded = await prisma.$transaction((tx) => loadCabinetState(tx));
+    assert.equal(reloaded.cycleId, beforeReload.cycleId);
+    assert.equal(reloaded.remainingCount, beforeReload.remainingCount);
+    for (const slot of caughtSlots) {
+      const reloadedSlot = reloaded.slots.find((item) => item.slotIndex === slot.slotIndex);
+      assert.equal(reloadedSlot?.caught, true);
+      assert.equal(reloadedSlot?.dollId, slot.dollId);
+    }
+
+    const collection = await prisma.$transaction((tx) => loadDollCollection(tx, childId));
+    assert.equal(collection.totalCaught >= 1, true);
   });
 
   it('refills immediately after the last doll is caught', async () => {
@@ -139,10 +168,18 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
 
   it('auto-resets the cabinet after 3 hours even if dolls remain', async () => {
     const before = await prisma.$transaction((tx) => loadCabinetState(tx));
+    const stillWaiting = new Date(new Date(before.resetsAt).getTime() - 1000);
+    const unchanged = await prisma.$transaction((tx) => loadCabinetState(tx, stillWaiting));
+    assert.equal(unchanged.cycleId, before.cycleId);
+
     const later = new Date(new Date(before.resetsAt).getTime() + 1000);
     const afterReset = await prisma.$transaction((tx) => loadCabinetState(tx, later));
     assert.notEqual(afterReset.cycleId, before.cycleId);
     assert.equal(afterReset.remainingCount, CLAW_SLOT_COUNT);
+    assert.equal(afterReset.slots.every((slot) => !slot.caught), true);
+
+    const resetMs = new Date(afterReset.resetsAt).getTime() - new Date(afterReset.resetAt).getTime();
+    assert.equal(resetMs, CLAW_RESET_MS);
   });
 
   it('counts claw plays in overview spent points and combined history', async () => {

@@ -2,6 +2,7 @@
 
 import { useBox } from '@react-three/cannon';
 import { CABINET, COLLISION_GROUP } from '../game/config';
+import { cabinetFloorColliders, type FloorCollider } from './floorColliders';
 import PrizeChute from './PrizeChute';
 
 const PINK = '#ff8fa3';
@@ -31,14 +32,19 @@ function Wall({
   return null;
 }
 
-export default function Machine() {
-  const baseArgs: [number, number, number] = [CABINET.width, CABINET.baseHeight, CABINET.depth];
-  const [baseRef] = useBox(() => ({
+function FloorCollider({ collider }: { collider: FloorCollider }) {
+  useBox(() => ({
     type: 'Static',
-    position: [0, CABINET.baseCenterY, 0],
-    args: baseArgs,
+    position: collider.position,
+    args: collider.args,
     material: { friction: 0.5, restitution: 0.1 },
   }));
+  return null;
+}
+
+export default function Machine() {
+  const baseArgs: [number, number, number] = [CABINET.width, CABINET.baseHeight, CABINET.depth];
+  const floorColliders = cabinetFloorColliders();
 
   const walls: Array<{ id: string; position: [number, number, number]; args: [number, number, number] }> = [
     { id: 'west', position: [-CABINET.wallCenter, CABINET.wallCenterY, 0], args: [CABINET.wallThickness, CABINET.wallHeight, CABINET.depth] },
@@ -53,7 +59,11 @@ export default function Machine() {
         <Wall key={wall.id} position={wall.position} args={wall.args} />
       ))}
 
-      <mesh ref={baseRef} castShadow receiveShadow>
+      {floorColliders.map((collider) => (
+        <FloorCollider key={collider.id} collider={collider} />
+      ))}
+
+      <mesh position={[0, CABINET.baseCenterY, 0]} castShadow receiveShadow>
         <boxGeometry args={baseArgs} />
         <meshStandardMaterial color={PINK} roughness={0.7} />
       </mesh>

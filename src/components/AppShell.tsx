@@ -40,7 +40,9 @@ export default function AppShell({
       <SmartPolling />
       <header className="app-header app-header-desktop">
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <h2 style={{ color: brandColor, margin: 0 }}>{brand}</h2>
+          <Link href="/" className="app-brand-link" style={{ color: brandColor }}>
+            <h2 style={{ color: 'inherit', margin: 0 }}>{brand}</h2>
+          </Link>
           <nav style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
             {navItems.map((item) => {
               const isOverview = item.href === '/overview';
@@ -78,9 +80,9 @@ export default function AppShell({
       </header>
 
       <header className="app-header-mobile">
-        <h2 className="app-header-mobile-brand" style={{ color: brandColor }}>
+        <Link href="/" className="app-header-mobile-brand" style={{ color: brandColor }}>
           {brand}
-        </h2>
+        </Link>
         <div className="app-header-mobile-actions">
           <span className="points-badge" aria-label={t(dict.common.pointsAria, { count: pointsBalance })}>
             {pointsBalance} {dict.common.pts}
