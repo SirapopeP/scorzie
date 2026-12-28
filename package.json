@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test --test-concurrency=1 src/lib/viewport.test.ts src/lib/i18n/dictionaries.test.ts src/lib/awarded-points.test.ts src/lib/dates.test.ts src/lib/transaction-reasons.test.ts src/lib/redemption-points.test.ts src/lib/points.test.ts src/lib/query-performance.test.ts src/lib/overview-redemptions.test.ts src/lib/mutation-sync.test.ts src/lib/avatar-config.test.ts src/lib/profile.test.ts src/lib/claw/dolls.test.ts src/lib/claw-play.test.ts src/components/minigame/scene/cameraFraming.test.ts",
+    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test --test-concurrency=1 src/lib/viewport.test.ts src/lib/i18n/dictionaries.test.ts src/lib/awarded-points.test.ts src/lib/dates.test.ts src/lib/transaction-reasons.test.ts src/lib/redemption-points.test.ts src/lib/points.test.ts src/lib/query-performance.test.ts src/lib/overview-redemptions.test.ts src/lib/mutation-sync.test.ts src/lib/avatar-config.test.ts src/lib/profile.test.ts src/lib/claw/dolls.test.ts src/lib/claw-play.test.ts src/lib/time-pool.test.ts src/components/minigame/scene/cameraFraming.test.ts",
     "test:viewport-html": "node scripts/verify-viewport-html.mjs",
     "icons": "node scripts/generate-pwa-icons.mjs",
     "db:migrate": "node scripts/prepare-db.mjs",

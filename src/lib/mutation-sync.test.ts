@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 
 const ACTIONS_PATH = join(process.cwd(), 'src/lib/actions.ts');
 const CLAW_ACTIONS_PATH = join(process.cwd(), 'src/lib/claw-actions.ts');
+const TIME_POOL_ACTIONS_PATH = join(process.cwd(), 'src/lib/time-pool-actions.ts');
 const REVALIDATE_PATH = join(process.cwd(), 'src/lib/revalidate-app.ts');
 const WRITE_ACTIONS = [
   'updateThemePreference',
@@ -43,6 +44,7 @@ function extractFunctionBody(source: string, name: string): string {
 describe('mutation sync invalidation', () => {
   const source = readFileSync(ACTIONS_PATH, 'utf8');
   const clawSource = readFileSync(CLAW_ACTIONS_PATH, 'utf8');
+  const timePoolSource = readFileSync(TIME_POOL_ACTIONS_PATH, 'utf8');
   const revalidateSource = readFileSync(REVALIDATE_PATH, 'utf8');
 
   it('refreshes the current route and invalidates the sync cache after writes', () => {
@@ -61,6 +63,19 @@ describe('mutation sync invalidation', () => {
   it('calls revalidateApp from claw play mutations', () => {
     for (const action of ['startClawPlay', 'finishClawPlay'] as const) {
       const body = extractFunctionBody(clawSource, action);
+      assert.match(body, /revalidateApp\(\);/, `${action} must refresh live data after writing`);
+    }
+  });
+
+  it('calls revalidateApp from time pool mutations', () => {
+    for (const action of [
+      'startTimePool',
+      'pauseTimePool',
+      'settleTimePool',
+      'adjustTimePool',
+      'updateTimePoolSettings',
+    ] as const) {
+      const body = extractFunctionBody(timePoolSource, action);
       assert.match(body, /revalidateApp\(\);/, `${action} must refresh live data after writing`);
     }
   });

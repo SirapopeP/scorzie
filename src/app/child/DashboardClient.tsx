@@ -8,9 +8,12 @@ import DashboardMissions, { type DashboardMissionCard } from '@/components/Dashb
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
+import TimePoolCard from '@/components/TimePoolCard';
+import TimeBonusBadge from '@/components/TimeBonusBadge';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
 import type { CategoryOption } from '@/lib/category-types';
+import type { TimePoolView } from '@/lib/time-pool';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 
@@ -18,6 +21,7 @@ type Reward = {
   id: string;
   title: string;
   pointsCost: number;
+  timeMinutes?: number;
   isActive: boolean;
   category?: { slug?: string; name: string } | null;
 };
@@ -34,7 +38,7 @@ type Redemption = {
   status: string;
   timestamp: Date;
   usedAt: Date | null;
-  reward: { title: string };
+  reward: { title: string; timeMinutes?: number };
 };
 
 type MissionCard = DashboardMissionCard;
@@ -56,6 +60,7 @@ export default function ChildDashboardClient({
   missionHistory,
   pendingMissions,
   rewardCategories,
+  timePool,
 }: {
   pointsBalance: number;
   rewards: Reward[];
@@ -65,6 +70,7 @@ export default function ChildDashboardClient({
   missionHistory: MissionHistory[];
   pendingMissions: PendingMission[];
   rewardCategories: CategoryOption[];
+  timePool: TimePoolView;
 }) {
   const { dict, t, getErrorMessage, formatDateTime, translateReason } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
@@ -132,7 +138,10 @@ export default function ChildDashboardClient({
 
   return (
     <div style={{ padding: '2rem 0' }}>
-      <BalanceHero balance={pointsBalance} />
+      <div className="dashboard-hero-grid">
+        <BalanceHero balance={pointsBalance} />
+        <TimePoolCard pool={timePool} />
+      </div>
 
       <div className="glass-panel minigame-entry-card">
         <div>
@@ -156,6 +165,7 @@ export default function ChildDashboardClient({
           {readyToUseRewards.map((redemption) => (
             <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
               <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
+              <TimeBonusBadge minutes={redemption.reward.timeMinutes} />
               <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>{dict.dashboard.readyToUse}</div>
               <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
                 {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
@@ -203,7 +213,10 @@ export default function ChildDashboardClient({
                 <div style={{ marginBottom: '0.5rem' }}>
                   <CategoryBadge category={reward.category} />
                 </div>
-                <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '1.5rem' }}>{reward.pointsCost} {dict.common.pts}</div>
+                <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '0.4rem' }}>{reward.pointsCost} {dict.common.pts}</div>
+                <div style={{ marginBottom: '1.1rem' }}>
+                  <TimeBonusBadge minutes={reward.timeMinutes} />
+                </div>
                 <button
                   className="btn btn-secondary"
                   style={{ marginTop: 'auto' }}

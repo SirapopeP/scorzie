@@ -5,6 +5,8 @@ import { usePathname, useRouter } from 'next/navigation';
 import StatusBadge from '@/components/StatusBadge';
 import UserAvatar from '@/components/UserAvatar';
 import { useI18n } from '@/components/I18nProvider';
+import TimePoolLiveTime from '@/components/TimePoolLiveTime';
+import type { TimePoolView } from '@/lib/time-pool';
 import { getFamilyWeekday } from '@/lib/dates';
 import {
   HISTORY_PAGE_SIZE,
@@ -344,10 +346,12 @@ export default function OverviewClient({
   overview,
   history,
   filters,
+  timePools,
 }: {
   overview: FamilyOverviewData;
   history: FamilyHistoryResult;
   filters: OverviewFilters;
+  timePools: Record<string, TimePoolView>;
 }) {
   const { dict, t, formatDateTime, formatMonthLabel } = useI18n();
   const router = useRouter();
@@ -454,6 +458,15 @@ export default function OverviewClient({
                 <span>{dict.overview.completedMissions}</span>
                 <strong>{t(dict.overview.missionsCount, { count: member.completedMissions })}</strong>
               </div>
+              {timePools[member.id] && (
+                <div className="overview-play-time">
+                  <span>{timePools[member.id].label?.trim() || dict.overview.playTime}</span>
+                  <strong className="overview-play-time-value">
+                    {timePools[member.id].status === 'running' && <span className="time-pool-status-dot" aria-hidden="true" style={{ background: 'var(--success)' }} />}
+                    <TimePoolLiveTime pool={timePools[member.id]} />
+                  </strong>
+                </div>
+              )}
             </button>
           );
         })}

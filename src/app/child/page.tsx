@@ -1,5 +1,6 @@
 import { getSession } from '@/lib/auth-actions';
 import { getRewards, getTransactions, getRedemptions, getMyMissions, getPendingMissionSubmissions, getRewardCategories } from '@/lib/actions';
+import { getMyTimePool } from '@/lib/time-pool-actions';
 import ChildDashboardClient from './DashboardClient';
 import { redirect } from 'next/navigation';
 
@@ -18,6 +19,7 @@ export default async function ChildDashboard() {
   const missionData = await getMyMissions();
   const pendingMissions = await getPendingMissionSubmissions();
   const rewardCategories = await getRewardCategories();
+  const timePool = await getMyTimePool();
 
   return (
     <ChildDashboardClient
@@ -29,6 +31,7 @@ export default async function ChildDashboard() {
       missionHistory={missionData.history}
       pendingMissions={pendingMissions}
       rewardCategories={rewardCategories}
+      timePool={timePool}
     />
   );
 }

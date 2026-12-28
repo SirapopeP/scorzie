@@ -8,6 +8,7 @@ import {
   getMyMissions,
   getRewards,
 } from '@/lib/actions';
+import { getMyTimePool } from '@/lib/time-pool-actions';
 import DashboardClient from './DashboardClient';
 import { redirect } from 'next/navigation';
 
@@ -31,6 +32,7 @@ export default async function ParentDashboard() {
   const myRedemptions = await getRedemptions(session.id);
   const myTransactions = await getTransactions(session.id);
   const storeRewards = await getRewards(true);
+  const timePool = await getMyTimePool();
 
   return (
     <div style={{ padding: '2rem 0' }}>
@@ -48,6 +50,7 @@ export default async function ParentDashboard() {
         myRedemptions={myRedemptions}
         myTransactions={myTransactions}
         storeRewards={storeRewards}
+        timePool={timePool}
       />
     </div>
   );

@@ -29,6 +29,7 @@ model User {
   reviewedSubmissions MissionSubmission[] @relation("MissionSubmissionReviewedBy")
   clawPlays           ClawPlay[]
   dollCatches         DollCatch[]
+  timePool            TimePool?
 }
 
 model Tag {
@@ -75,6 +76,7 @@ model Reward {
   title        String
   pointsCost   Int
   imageUrl     String?
+  timeMinutes  Int          @default(0)
   isActive     Boolean      @default(true)
   proposedBy   User?        @relation("RewardProposedBy", fields: [proposedById], references: [id])
   proposedById String?
@@ -203,4 +205,17 @@ model DollCatch {
 
   @@index([userId, dollId])
   @@index([userId, caughtAt])
+}
+
+model TimePool {
+  id                  String    @id @default(uuid())
+  user                User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId              String    @unique
+  weekdayQuotaMinutes Int       @default(120)
+  weekendQuotaMinutes Int       @default(180)
+  label               String?
+  poolDate            String    @default("")
+  remainingSeconds    Int       @default(0)
+  bonusSeconds        Int       @default(0)
+  runningSince        DateTime?
 }

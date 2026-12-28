@@ -72,6 +72,13 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Invalid claw slot': 'invalidClawSlot',
   'That doll is already caught': 'dollAlreadyCaught',
   'Unknown doll': 'unknownDoll',
+  'No play time remaining today': 'noPlayTimeRemaining',
+  'Time adjustment must be a non-zero integer': 'timeAdjustmentNonZero',
+  'Weekday quota must be an integer from 0 to 1440': 'weekdayQuotaRange',
+  'Weekend quota must be an integer from 0 to 1440': 'weekendQuotaRange',
+  'Time bonus must be an integer from 0 to 1440': 'timeBonusRange',
+  'Time pool label is invalid': 'timePoolLabelInvalid',
+  'Time pool label must be at most 40 characters': 'timePoolLabelTooLong',
 };
 
 export function translateError(message: string, dictionary: Dictionary): string {
