@@ -1811,6 +1811,32 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   gap: 1rem;
 }
 
+.profile-notifications {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 0.95rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--panel);
+}
+
+.profile-notifications h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.profile-notifications-status,
+.profile-notifications-help {
+  margin: 0;
+  color: var(--text-secondary);
+  line-height: 1.45;
+}
+
+.profile-notifications .btn {
+  align-self: stretch;
+}
+
 .share-qr-card {
   width: min(240px, 100%);
   margin: 0 auto;

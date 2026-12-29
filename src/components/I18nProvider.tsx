@@ -70,6 +70,13 @@ export function I18nProvider({
       document.documentElement.lang = resolved;
       persistLocaleClient(resolved, userId);
       await setLocaleCookie(resolved);
+      if (userId) {
+        void fetch('/api/push/locale', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ locale: resolved }),
+        });
+      }
       router.refresh();
     },
     [router, userId],

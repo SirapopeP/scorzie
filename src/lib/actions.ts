@@ -26,6 +26,13 @@ import {
   rewardRefundReason,
   rewardRequestedReason,
 } from './transaction-reasons';
+import { schedulePushNotification } from './push/schedule';
+import {
+  notifyChildCouponUsed,
+  notifyChildRewardRedeemed,
+  notifyMissionApproved,
+  notifyMissionSubmitted,
+} from './push/events';
 
 function normalizeOptionalText(value?: string | null) {
   const trimmed = value?.trim();
@@ -487,6 +494,23 @@ export async function requestRedemption(rewardId: string) {
   });
 
   revalidateApp();
+
+  if (session.role === 'CHILD') {
+    schedulePushNotification(async () => {
+      const reward = await prisma.reward.findUnique({
+        where: { id: rewardId },
+        select: { title: true, timeMinutes: true },
+      });
+      if (!reward) return;
+      await notifyChildRewardRedeemed({
+        actorId: session.id,
+        actorRole: session.role,
+        actorName: session.name,
+        rewardTitle: reward.title,
+        timeMinutes: reward.timeMinutes,
+      });
+    });
+  }
 }
 
 export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'REJECTED') {
@@ -533,10 +557,13 @@ export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'R
 export async function markRedemptionUsed(id: string) {
   const parent = await requireParent();
 
-  const addedMinutes = await prisma.$transaction(async (tx) => {
+  const usedDetails = await prisma.$transaction(async (tx) => {
     const redemption = await tx.redemption.findUnique({
       where: { id },
-      include: { reward: { select: { timeMinutes: true } } },
+      include: {
+        reward: { select: { title: true, timeMinutes: true } },
+        user: { select: { name: true, role: true } },
+      },
     });
     if (!redemption) throw new Error('Redemption not found');
     if (redemption.status !== 'APPROVED') {
@@ -562,11 +589,25 @@ export async function markRedemptionUsed(id: string) {
     if (timeMinutes > 0) {
       await addTimePoolBonusMinutes(tx, redemption.userId, timeMinutes, usedAt);
     }
-    return timeMinutes;
+    return {
+      addedMinutes: timeMinutes,
+      ownerName: redemption.user.name,
+      ownerRole: redemption.user.role,
+      rewardTitle: redemption.reward.title,
+    };
   });
 
   revalidateApp();
-  return { addedMinutes };
+  schedulePushNotification(() =>
+    notifyChildCouponUsed({
+      actorId: parent.id,
+      ownerName: usedDetails.ownerName,
+      ownerRole: usedDetails.ownerRole,
+      rewardTitle: usedDetails.rewardTitle,
+      timeMinutes: usedDetails.addedMinutes,
+    }),
+  );
+  return { addedMinutes: usedDetails.addedMinutes };
 }
 
 export async function undoRedemptionUsed(id: string) {
@@ -968,6 +1009,27 @@ export async function reviewMissionSubmission(
   });
 
   revalidateApp();
+
+  if (status === 'APPROVED') {
+    schedulePushNotification(async () => {
+      const submission = await prisma.missionSubmission.findUnique({
+        where: { id: submissionId },
+        select: {
+          userId: true,
+          awardedPoints: true,
+          user: { select: { role: true } },
+          mission: { select: { points: true } },
+        },
+      });
+      if (!submission) return;
+      await notifyMissionApproved({
+        actorId: session.id,
+        submitterId: submission.userId,
+        submitterRole: submission.user.role,
+        points: submission.awardedPoints ?? submission.mission.points,
+      });
+    });
+  }
 }
 
 export async function getMyMissions() {
@@ -1094,4 +1156,17 @@ export async function submitMission(missionId: string, note?: string) {
   });
 
   revalidateApp();
+
+  schedulePushNotification(async () => {
+    const mission = await prisma.mission.findUnique({
+      where: { id: missionId },
+      select: { title: true },
+    });
+    if (!mission) return;
+    await notifyMissionSubmitted({
+      actorId: session.id,
+      actorName: session.name,
+      missionTitle: mission.title,
+    });
+  });
 }

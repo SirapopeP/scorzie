@@ -35,7 +35,11 @@ export default function PendingMissionApprovals({
   };
 
   return (
-    <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
+    <div
+      id="pending-mission-approvals"
+      className="glass-panel"
+      style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}
+    >
       <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>{dict.dashboard.pendingMissionApprovals}</h2>
       <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
         {pendingMissions.map((submission) => (

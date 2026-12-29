@@ -3,6 +3,7 @@
 import { useId, useState } from 'react';
 import Modal from '@/components/Modal';
 import AvatarCustomizer from '@/components/AvatarCustomizer';
+import NotificationSettings from '@/components/NotificationSettings';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 import { updateMyProfile } from '@/lib/actions';
@@ -92,6 +93,7 @@ export default function ProfileDialog({
               {t(dict.profile.bioCount, { count: editBio.length, max: PROFILE_BIO_MAX_LENGTH })}
             </div>
           </div>
+          <NotificationSettings />
         </div>
         <div className="modal-footer">
           <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={onClose}>
