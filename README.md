@@ -26,8 +26,13 @@ On first launch with an empty database, create the first parent account (name + 
 | `DATABASE_URL` | Yes | SQLite URL, e.g. `file:./dev.db` or `file:/app/data/prod.db` |
 | `SESSION_SECRET` | Production | Random string of at least 16 characters used to sign the session cookie |
 | `COOKIE_SECURE` | No | Override the Secure cookie flag (`true` / `false`) |
+| `VAPID_PUBLIC_KEY` | No | Public VAPID key for Web Push. Exposed to signed-in browsers via `/api/push/config` |
+| `VAPID_PRIVATE_KEY` | No | Private VAPID key. Keep this on the server only |
+| `VAPID_SUBJECT` | No | Contact URI for VAPID, e.g. `mailto:you@example.com` |
 
 Development uses a built-in `SESSION_SECRET` fallback when the variable is unset.
+
+Web Push stays off until all three `VAPID_*` variables are set. Generate a key pair with `npx web-push generate-vapid-keys`. The public key is served only to logged-in users; do not put the private key in a `NEXT_PUBLIC_` variable.
 
 ## Docker / Railway
 

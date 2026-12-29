@@ -197,6 +197,24 @@ export const en = {
       navy: 'Navy',
       lime: 'Lime',
     },
+    notifications: {
+      title: 'Notifications',
+      enable: 'Enable notifications',
+      disable: 'Disable notifications',
+      working: 'Updating...',
+      enabled: 'Notifications are on for this device.',
+      disabled: 'Notifications are off. Turn them on to hear about missions and rewards.',
+      unconfigured: 'Notifications are not configured yet. Ask a parent to add the push keys on the server.',
+      unsupported: 'This browser does not support notifications.',
+      blocked: 'Notifications are blocked by the browser.',
+      blockedHelp:
+        'To allow them again, open this site’s settings in the browser or device, set Notifications to Allow, then come back and tap Enable.',
+      iosHint: 'On iPhone and iPad, add KidRewards to the Home Screen first (iOS 16.4 or later).',
+      iosHelp:
+        'Open the Share menu, tap Add to Home Screen, then open KidRewards from that icon and enable notifications.',
+      enableFailed: 'Could not enable notifications. Please try again.',
+      disableFailed: 'Could not disable notifications. Please try again.',
+    },
   },
   dashboard: {
     parentTitle: 'Parent Dashboard',

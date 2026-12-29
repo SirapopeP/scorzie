@@ -7,7 +7,7 @@
     "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test --test-concurrency=1 src/lib/viewport.test.ts src/lib/i18n/dictionaries.test.ts src/lib/awarded-points.test.ts src/lib/dates.test.ts src/lib/transaction-reasons.test.ts src/lib/redemption-points.test.ts src/lib/points.test.ts src/lib/query-performance.test.ts src/lib/overview-redemptions.test.ts src/lib/mutation-sync.test.ts src/lib/avatar-config.test.ts src/lib/profile.test.ts src/lib/claw/dolls.test.ts src/lib/claw/countdown.test.ts src/lib/claw-play.test.ts src/lib/time-pool.test.ts src/components/minigame/scene/cameraFraming.test.ts src/components/minigame/machine/floorColliders.test.ts",
+    "test": "node --experimental-strip-types --import ./scripts/register-ts-ext.mjs --test --test-concurrency=1 src/lib/viewport.test.ts src/lib/i18n/dictionaries.test.ts src/lib/awarded-points.test.ts src/lib/dates.test.ts src/lib/transaction-reasons.test.ts src/lib/redemption-points.test.ts src/lib/points.test.ts src/lib/query-performance.test.ts src/lib/overview-redemptions.test.ts src/lib/mutation-sync.test.ts src/lib/avatar-config.test.ts src/lib/profile.test.ts src/lib/claw/dolls.test.ts src/lib/claw/countdown.test.ts src/lib/claw-play.test.ts src/lib/time-pool.test.ts src/lib/push/recipients.test.ts src/lib/push/payloads.test.ts src/lib/push/ui-state.test.ts src/lib/push/config.test.ts src/lib/push/subscription-input.test.ts src/lib/push/errors.test.ts src/components/minigame/scene/cameraFraming.test.ts src/components/minigame/machine/floorColliders.test.ts",
     "test:viewport-html": "node scripts/verify-viewport-html.mjs",
     "icons": "node scripts/generate-pwa-icons.mjs",
     "db:migrate": "node scripts/prepare-db.mjs",
@@ -26,6 +26,7 @@
     "react": "19.2.8",
     "react-dom": "19.2.8",
     "three": "^0.188.0",
+    "web-push": "^4.0.0",
     "zustand": "^5.1.1"
   },
   "devDependencies": {
@@ -35,6 +36,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@types/three": "^0.188.0",
+    "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.3.3",
     "sharp": "^0.35.6",

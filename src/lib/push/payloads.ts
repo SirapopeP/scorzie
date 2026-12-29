@@ -1,0 +1,117 @@
+import { interpolate } from '../i18n/dictionaries';
+import { parseLocale, type Locale } from '../i18n/locale';
+
+export const PUSH_ICON_PATH = '/icons/icon-192.png';
+export const PUSH_BADGE_PATH = '/icons/icon-192.png';
+export const PARENT_APPROVAL_PATH = '/parent#pending-mission-approvals';
+
+export type PushPayload = {
+  title: string;
+  body: string;
+  icon: string;
+  badge: string;
+  url: string;
+};
+
+const COPY = {
+  en: {
+    missionSubmittedTitle: 'Mission waiting for approval',
+    missionSubmittedBody: '{name} submitted “{title}”',
+    missionApprovedTitle: 'Mission approved!',
+    missionApprovedBody: '+{points} points',
+    rewardRedeemedTitle: 'Reward redeemed',
+    rewardRedeemedBody: '{name} redeemed “{reward}”',
+    rewardRedeemedTimeBody: '{name} redeemed “{reward}” (+{minutes} min play time)',
+    couponUsedTitle: 'Reward used',
+    couponUsedBody: '{name} used “{reward}”',
+    couponUsedTimeBody: '{name} used “{reward}” (+{minutes} min play time)',
+  },
+  th: {
+    missionSubmittedTitle: 'มีภารกิจรออนุมัติ',
+    missionSubmittedBody: '{name} ส่งภารกิจ “{title}” รออนุมัติ',
+    missionApprovedTitle: 'ภารกิจผ่านแล้ว!',
+    missionApprovedBody: '+{points} คะแนน',
+    rewardRedeemedTitle: 'มีการแลกรางวัล',
+    rewardRedeemedBody: '{name} แลก “{reward}”',
+    rewardRedeemedTimeBody: '{name} แลก “{reward}” (+{minutes} นาทีในคลังเวลา)',
+    couponUsedTitle: 'มีการใช้คูปอง',
+    couponUsedBody: '{name} ใช้ “{reward}”',
+    couponUsedTimeBody: '{name} ใช้ “{reward}” (+{minutes} นาทีในคลังเวลา)',
+  },
+} as const;
+
+function payload(title: string, body: string, url: string): PushPayload {
+  return {
+    title,
+    body,
+    icon: PUSH_ICON_PATH,
+    badge: PUSH_BADGE_PATH,
+    url,
+  };
+}
+
+export function dashboardPathForRole(role: string): string {
+  return role === 'PARENT' ? '/parent' : '/child';
+}
+
+export function buildMissionSubmittedPayload(
+  locale: Locale | string,
+  input: { childName: string; missionTitle: string },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  return payload(
+    copy.missionSubmittedTitle,
+    interpolate(copy.missionSubmittedBody, {
+      name: input.childName,
+      title: input.missionTitle,
+    }),
+    PARENT_APPROVAL_PATH,
+  );
+}
+
+export function buildMissionApprovedPayload(
+  locale: Locale | string,
+  input: { points: number; submitterRole: string },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  return payload(
+    copy.missionApprovedTitle,
+    interpolate(copy.missionApprovedBody, { points: input.points }),
+    dashboardPathForRole(input.submitterRole),
+  );
+}
+
+export function buildRewardRedeemedPayload(
+  locale: Locale | string,
+  input: { childName: string; rewardTitle: string; timeMinutes: number },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  const template =
+    input.timeMinutes > 0 ? copy.rewardRedeemedTimeBody : copy.rewardRedeemedBody;
+  return payload(
+    copy.rewardRedeemedTitle,
+    interpolate(template, {
+      name: input.childName,
+      reward: input.rewardTitle,
+      minutes: input.timeMinutes,
+    }),
+    '/parent',
+  );
+}
+
+export function buildCouponUsedPayload(
+  locale: Locale | string,
+  input: { childName: string; rewardTitle: string; timeMinutes: number },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  const template = input.timeMinutes > 0 ? copy.couponUsedTimeBody : copy.couponUsedBody;
+  return payload(
+    copy.couponUsedTitle,
+    interpolate(template, {
+      name: input.childName,
+      reward: input.rewardTitle,
+      minutes: input.timeMinutes,
+    }),
+    '/parent',
+  );
+}

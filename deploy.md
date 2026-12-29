@@ -7,6 +7,7 @@ KidRewards is designed to run as a single Node/Docker service with a persistent 
 - `DATABASE_URL` — SQLite path. Docker/Railway should use `file:/app/data/prod.db`.
 - `SESSION_SECRET` — required in production. Use a random string of at least 16 characters.
 - `COOKIE_SECURE` — optional. Set `false` only when serving production over plain HTTP.
+- `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT` — optional. Required only if you want PWA Web Push notifications. Generate keys with `npx web-push generate-vapid-keys`. `VAPID_SUBJECT` should be a `mailto:` or `https:` URI.
 
 ## Docker Compose
 
@@ -32,6 +33,7 @@ The compose file mounts `./data` to `/app/data` so the database survives contain
 3. Set:
    - `DATABASE_URL=file:/app/data/prod.db`
    - `SESSION_SECRET=<long random secret>`
+   - Optional, for notifications: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and `VAPID_SUBJECT`
 4. Deploy. The first visit shows the one-time parent setup screen.
 
 ## Mini PC / PM2
