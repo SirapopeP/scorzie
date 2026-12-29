@@ -4,7 +4,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: 'KidRewards',
     short_name: 'KidRewards',
-    description: 'Family missions, points & rewards',
+    description: 'Family missions, points & coupons',
     start_url: '/',
     scope: '/',
     display: 'standalone',

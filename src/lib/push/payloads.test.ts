@@ -31,7 +31,7 @@ describe('push payload building', () => {
     assert.equal(payload.url, '/child');
   });
 
-  it('mentions bonus minutes when a redeemed reward adds time', () => {
+  it('mentions bonus minutes when a redeemed coupon includes time', () => {
     const payload = buildRewardRedeemedPayload('th', {
       childName: 'ต้นกล้า',
       rewardTitle: 'เล่นเกม',
@@ -39,6 +39,7 @@ describe('push payload building', () => {
     });
     assert.match(payload.body, /เล่นเกม/);
     assert.match(payload.body, /\+15 นาที/);
+    assert.match(payload.body, /คูปอง/);
   });
 
   it('omits bonus minutes when a used coupon has no time bonus', () => {

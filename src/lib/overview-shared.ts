@@ -175,7 +175,8 @@ export function isValidMonthKey(value: string): boolean {
 }
 
 export function redemptionDisplayStatus(status: string, usedAt: Date | null): string {
-  if (status === 'APPROVED' && usedAt) return 'USED';
+  if ((status === 'APPROVED' || status === 'PENDING') && usedAt) return 'USED';
+  if (status === 'PENDING') return 'APPROVED';
   return status;
 }
 

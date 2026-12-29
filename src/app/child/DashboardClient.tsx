@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { proposeReward, requestRedemption, submitMission } from '@/lib/actions';
+import { markRedemptionUsed, proposeReward, requestRedemption, submitMission } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
@@ -75,7 +75,9 @@ export default function ChildDashboardClient({
   const { dict, t, getErrorMessage, formatDateTime, translateReason } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
   const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [usingId, setUsingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
+  const [notice, setNotice] = useState('');
   const [proposeTitle, setProposeTitle] = useState('');
   const [proposeCost, setProposeCost] = useState<number>(10);
   const [proposeCategoryId, setProposeCategoryId] = useState('');
@@ -88,6 +90,7 @@ export default function ChildDashboardClient({
   const handleRedeem = async (rewardId: string) => {
     setLoadingId(rewardId);
     setError('');
+    setNotice('');
     try {
       await requestRedemption(rewardId);
       refreshAfterMutation();
@@ -95,6 +98,22 @@ export default function ChildDashboardClient({
       setError(getErrorMessage(err));
     }
     setLoadingId(null);
+  };
+
+  const handleUse = async (redemptionId: string) => {
+    setUsingId(redemptionId);
+    setError('');
+    setNotice('');
+    try {
+      const result = await markRedemptionUsed(redemptionId);
+      if (result.addedMinutes > 0) {
+        setNotice(t(dict.timePool.addedToPool, { minutes: result.addedMinutes }));
+      }
+      refreshAfterMutation();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+    setUsingId(null);
   };
 
   const handlePropose = async (e: React.FormEvent) => {
@@ -132,9 +151,13 @@ export default function ChildDashboardClient({
     setSubmittingMissionId(null);
   };
 
-  const readyToUseRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && !redemption.usedAt);
-  const usedRewards = redemptions.filter((redemption) => redemption.status === 'APPROVED' && redemption.usedAt);
-  const pendingOrRejected = redemptions.filter((redemption) => redemption.status !== 'APPROVED');
+  const readyToUseRewards = redemptions.filter(
+    (redemption) => (redemption.status === 'APPROVED' || redemption.status === 'PENDING') && !redemption.usedAt,
+  );
+  const usedRewards = redemptions.filter(
+    (redemption) => (redemption.status === 'APPROVED' || redemption.status === 'PENDING') && redemption.usedAt,
+  );
+  const rejectedRewards = redemptions.filter((redemption) => redemption.status === 'REJECTED');
 
   return (
     <div style={{ padding: '2rem 0' }}>
@@ -154,22 +177,35 @@ export default function ChildDashboardClient({
       </div>
 
       {error && <div className="error-banner" style={{ marginBottom: '2rem' }}>{error}</div>}
+      {notice && (
+        <div className="glass-panel" style={{ marginBottom: '2rem', padding: '1rem 1.25rem', border: '1px solid var(--success)', color: 'var(--success)', fontWeight: 700 }}>
+          {notice}
+        </div>
+      )}
 
       <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
-        <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>{dict.dashboard.readyToUse}</h2>
+        <h2 style={{ marginBottom: '0.5rem', color: 'var(--secondary)' }}>{dict.dashboard.myCoupons}</h2>
         <p className="text-muted">{dict.dashboard.readyToUseHint}</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
           {readyToUseRewards.length === 0 && <p className="text-muted">{dict.dashboard.noUnusedRewards}</p>}
           {readyToUseRewards.map((redemption) => (
-            <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
+            <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
               <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
               <TimeBonusBadge minutes={redemption.reward.timeMinutes} />
               <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>{dict.dashboard.readyToUse}</div>
-              <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
+              <div className="text-muted" style={{ fontSize: '0.85rem' }}>
                 {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
               </div>
+              <button
+                className="btn btn-secondary"
+                style={{ marginTop: 'auto' }}
+                disabled={usingId === redemption.id}
+                onClick={() => handleUse(redemption.id)}
+              >
+                {usingId === redemption.id ? dict.common.saving : dict.dashboard.useCoupon}
+              </button>
             </div>
           ))}
         </div>
@@ -268,24 +304,15 @@ export default function ChildDashboardClient({
 
           <MissionHistoryList submissions={missionHistory} />
 
-          {pendingOrRejected.length > 0 && (
+          {rejectedRewards.length > 0 && (
             <div style={{ marginBottom: '2rem' }}>
               <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>{dict.dashboard.requests}</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                {pendingOrRejected.slice(0, 5).map((redemption) => (
+                {rejectedRewards.slice(0, 5).map((redemption) => (
                   <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem' }}>
                     <strong>{redemption.reward.title}</strong>
                     <div style={{ marginTop: '0.35rem' }}>
-                      <StatusBadge
-                        status={redemption.status}
-                        label={
-                          redemption.status === 'APPROVED'
-                            ? dict.dashboard.approved
-                            : redemption.status === 'REJECTED'
-                              ? dict.dashboard.rejected
-                              : dict.dashboard.pending
-                        }
-                      />
+                      <StatusBadge status="REJECTED" label={dict.dashboard.rejected} />
                     </div>
                   </div>
                 ))}

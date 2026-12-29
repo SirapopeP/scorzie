@@ -36,7 +36,7 @@ export function getCategoryLabel(
 ): string {
   if (!category) return '';
   const slug = category.slug?.trim();
-  if (locale === 'th' && slug && isDefaultCategorySlug(slug)) {
+  if (slug && isDefaultCategorySlug(slug)) {
     return dictionary.categories[DEFAULT_CATEGORY_KEYS[slug]];
   }
   return category.name;

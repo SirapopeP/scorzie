@@ -21,11 +21,12 @@ export default async function ParentDashboard() {
   const users = await getUsers();
   const tags = await getTags();
   const redemptions = await getRedemptions();
-  const pendingRedemptions = redemptions.filter((redemption) => redemption.status === 'PENDING');
   const readyToUseRedemptions = redemptions.filter(
-    (redemption) => redemption.status === 'APPROVED' && !redemption.usedAt,
+    (redemption) => (redemption.status === 'APPROVED' || redemption.status === 'PENDING') && !redemption.usedAt,
   );
-  const redemptionHistory = redemptions.filter((redemption) => redemption.status !== 'PENDING');
+  const redemptionHistory = redemptions.filter(
+    (redemption) => redemption.status === 'REJECTED' || Boolean(redemption.usedAt),
+  );
   const pendingMissions = await getPendingMissionSubmissions();
   const transactions = await getTransactions();
   const myMissionData = await getMyMissions();
@@ -40,7 +41,6 @@ export default async function ParentDashboard() {
         currentUser={{ id: session.id, name: session.name, pointsBalance: session.pointsBalance }}
         familyMembers={users}
         tags={tags}
-        pendingRedemptions={pendingRedemptions}
         readyToUseRedemptions={readyToUseRedemptions}
         redemptionHistory={redemptionHistory}
         pendingMissions={pendingMissions}

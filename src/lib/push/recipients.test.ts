@@ -25,7 +25,7 @@ describe('push recipient selection', () => {
     assert.deepEqual(selectMissionApprovedRecipientIds('parent-1', 'parent-1'), []);
   });
 
-  it('notifies parents when a child redeems a reward', () => {
+  it('notifies parents when a child redeems a coupon', () => {
     assert.deepEqual(selectChildRewardRecipientIds(family, 'child-1', 'CHILD'), [
       'parent-1',
       'parent-2',
@@ -36,5 +36,9 @@ describe('push recipient selection', () => {
   it('notifies other parents when a child coupon is marked used', () => {
     assert.deepEqual(selectCouponUsedRecipientIds(family, 'parent-1', 'CHILD'), ['parent-2']);
     assert.deepEqual(selectCouponUsedRecipientIds(family, 'parent-1', 'PARENT'), []);
+  });
+
+  it('notifies every parent when a child uses their own coupon', () => {
+    assert.deepEqual(selectCouponUsedRecipientIds(family, 'child-1', 'CHILD'), ['parent-1', 'parent-2']);
   });
 });

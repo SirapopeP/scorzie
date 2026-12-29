@@ -369,8 +369,8 @@ export default function OverviewClient({
     dict.overview.weekdaySun,
   ];
 
-  const historyStatusLabel = (status: string) => {
-    if (status === 'APPROVED') return dict.overview.approved;
+  const historyStatusLabel = (status: string, kind: 'mission' | 'reward' = 'mission') => {
+    if (status === 'APPROVED') return kind === 'reward' ? dict.overview.readyToUse : dict.overview.approved;
     if (status === 'REJECTED') return dict.overview.rejected;
     if (status === 'PENDING') return dict.overview.pending;
     if (status === 'USED') return dict.overview.used;
@@ -821,7 +821,7 @@ export default function OverviewClient({
                     <span className="btn btn-outline" style={{ padding: '0.15rem 0.65rem', fontSize: '0.75rem' }}>
                       {dict.overview.reward}
                     </span>
-                    <StatusBadge status={item.displayStatus} label={historyStatusLabel(item.displayStatus)} />
+                    <StatusBadge status={item.displayStatus} label={historyStatusLabel(item.displayStatus, 'reward')} />
                     <div className={item.refunded ? 'status-points-refunded' : 'status-points-spent'}>
                       -{item.pointsCost} {dict.common.pts}
                       {item.refunded ? ` · ${dict.overview.refunded}` : ''}

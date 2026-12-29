@@ -1008,10 +1008,13 @@ p {
 
 .modal-overlay {
   position: fixed;
-  inset: 0;
+  top: var(--modal-vv-top, 0px);
+  right: 0;
+  bottom: auto;
+  left: 0;
   width: 100%;
-  height: 100dvh;
-  max-height: 100dvh;
+  height: var(--modal-vv-height, 100dvh);
+  max-height: var(--modal-vv-height, 100dvh);
   background: var(--overlay);
   backdrop-filter: blur(4px);
   display: flex;
@@ -1035,7 +1038,7 @@ p {
   padding: 0;
   width: 100%;
   max-width: 500px;
-  max-height: min(90dvh, calc(100dvh - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
+  max-height: min(90dvh, calc(var(--modal-vv-height, 100dvh) - 2rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)));
   box-shadow: var(--shadow-lg);
   position: relative;
   border: 1px solid var(--border);

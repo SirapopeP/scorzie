@@ -8,7 +8,6 @@ import {
   requestRedemption,
   submitMission,
   undoRedemptionUsed,
-  updateRedemptionStatus,
 } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
@@ -67,7 +66,6 @@ export default function DashboardClient({
   currentUser,
   familyMembers,
   tags,
-  pendingRedemptions,
   readyToUseRedemptions,
   redemptionHistory,
   pendingMissions,
@@ -82,7 +80,6 @@ export default function DashboardClient({
   currentUser: User;
   familyMembers: User[];
   tags: Tag[];
-  pendingRedemptions: Redemption[];
   readyToUseRedemptions: Redemption[];
   redemptionHistory: Redemption[];
   pendingMissions: PendingMission[];
@@ -106,15 +103,18 @@ export default function DashboardClient({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [redeemingId, setRedeemingId] = useState<string | null>(null);
+  const [usingId, setUsingId] = useState<string | null>(null);
   const [missionNotes, setMissionNotes] = useState<Record<string, string>>({});
   const [submittingMissionId, setSubmittingMissionId] = useState<string | null>(null);
   const [notice, setNotice] = useState('');
 
-  const otherPendingRedemptions = pendingRedemptions.filter((redemption) => redemption.user.id !== currentUser.id && redemption.userId !== currentUser.id);
-  const ownPendingRedemptions = pendingRedemptions.filter((redemption) => redemption.user.id === currentUser.id || redemption.userId === currentUser.id);
-  const readyToUseMine = myRedemptions.filter((redemption) => redemption.status === 'APPROVED' && !redemption.usedAt);
-  const usedMine = myRedemptions.filter((redemption) => redemption.status === 'APPROVED' && redemption.usedAt);
-  const pendingOrRejectedMine = myRedemptions.filter((redemption) => redemption.status !== 'APPROVED');
+  const readyToUseMine = myRedemptions.filter(
+    (redemption) => (redemption.status === 'APPROVED' || redemption.status === 'PENDING') && !redemption.usedAt,
+  );
+  const usedMine = myRedemptions.filter(
+    (redemption) => (redemption.status === 'APPROVED' || redemption.status === 'PENDING') && redemption.usedAt,
+  );
+  const rejectedMine = myRedemptions.filter((redemption) => redemption.status === 'REJECTED');
 
   const handlePointsSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -144,17 +144,8 @@ export default function DashboardClient({
     setLoading(false);
   };
 
-  const handleApprove = async (id: string, isApproved: boolean) => {
-    setError('');
-    try {
-      await updateRedemptionStatus(id, isApproved ? 'APPROVED' : 'REJECTED');
-      refreshAfterMutation();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-  };
-
   const handleMarkUsed = async (id: string) => {
+    setUsingId(id);
     setError('');
     setNotice('');
     try {
@@ -166,6 +157,7 @@ export default function DashboardClient({
     } catch (err) {
       setError(getErrorMessage(err));
     }
+    setUsingId(null);
   };
 
   const handleUndoUsed = async (id: string) => {
@@ -181,6 +173,7 @@ export default function DashboardClient({
   const handleRedeem = async (rewardId: string) => {
     setRedeemingId(rewardId);
     setError('');
+    setNotice('');
     try {
       await requestRedemption(rewardId);
       refreshAfterMutation();
@@ -244,30 +237,27 @@ export default function DashboardClient({
 
           <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
-          {ownPendingRedemptions.length > 0 && (
-            <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
-              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>{dict.dashboard.yourPendingRedemptions}</h2>
-              <p className="text-muted">{dict.dashboard.anotherParentMustApprove}</p>
-              {ownPendingRedemptions.map((redemption) => (
-                <div key={redemption.id} style={{ background: 'var(--panel)', padding: '1rem', borderRadius: '8px', marginTop: '0.75rem' }}>
-                  <strong>{redemption.reward.title}</strong> · {redemption.reward.pointsCost} {dict.common.pts}
-                </div>
-              ))}
-            </div>
-          )}
-
           <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
-            <h2 style={{ marginBottom: '1rem', color: 'var(--secondary)' }}>{dict.dashboard.readyToUse}</h2>
+            <h2 style={{ marginBottom: '0.5rem', color: 'var(--secondary)' }}>{dict.dashboard.myCoupons}</h2>
+            <p className="text-muted">{dict.dashboard.readyToUseHint}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
               {readyToUseMine.length === 0 && <p className="text-muted">{dict.dashboard.noUnusedRewards}</p>}
               {readyToUseMine.map((redemption) => (
-                <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem' }}>
+                <div key={redemption.id} className="glass-panel" style={{ padding: '1.25rem', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                   <h3 style={{ marginBottom: '0.4rem' }}>{redemption.reward.title}</h3>
                   <TimeBonusBadge minutes={redemption.reward.timeMinutes} />
                   <div style={{ color: 'var(--secondary)', fontWeight: 'bold' }}>{dict.dashboard.readyToUse}</div>
-                  <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.35rem' }}>
+                  <div className="text-muted" style={{ fontSize: '0.85rem' }}>
                     {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
                   </div>
+                  <button
+                    className="btn btn-secondary"
+                    style={{ marginTop: 'auto' }}
+                    disabled={usingId === redemption.id}
+                    onClick={() => handleMarkUsed(redemption.id)}
+                  >
+                    {usingId === redemption.id ? dict.common.saving : dict.dashboard.useCoupon}
+                  </button>
                 </div>
               ))}
             </div>
@@ -330,23 +320,14 @@ export default function DashboardClient({
             <div>
               <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.recentHistory}</h2>
               <MissionHistoryList submissions={myMissionHistory} />
-              {pendingOrRejectedMine.length > 0 && (
+              {rejectedMine.length > 0 && (
                 <div style={{ marginBottom: '2rem' }}>
                   <h3 style={{ fontSize: '1.1rem', marginBottom: '1rem' }}>{dict.dashboard.requests}</h3>
-                  {pendingOrRejectedMine.slice(0, 5).map((redemption) => (
+                  {rejectedMine.slice(0, 5).map((redemption) => (
                     <div key={redemption.id} className="glass-panel" style={{ padding: '1rem', fontSize: '0.9rem', marginBottom: '0.5rem' }}>
                       <strong>{redemption.reward.title}</strong>
                       <div style={{ marginTop: '0.35rem' }}>
-                        <StatusBadge
-                          status={redemption.status}
-                          label={
-                            redemption.status === 'APPROVED'
-                              ? dict.dashboard.approved
-                              : redemption.status === 'REJECTED'
-                                ? dict.dashboard.rejected
-                                : dict.dashboard.pending
-                          }
-                        />
+                        <StatusBadge status="REJECTED" label={dict.dashboard.rejected} />
                       </div>
                     </div>
                   ))}
@@ -378,29 +359,6 @@ export default function DashboardClient({
         <div>
           <PendingMissionApprovals pendingMissions={pendingMissions} onError={setError} />
 
-          {otherPendingRedemptions.length > 0 && (
-            <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--warning)' }}>
-              <h2 style={{ color: 'var(--warning)', marginBottom: '1rem' }}>{dict.dashboard.pendingRedemptions}</h2>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-                {otherPendingRedemptions.map((redemption) => (
-                  <div key={redemption.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: 'var(--panel)', padding: '1rem', borderRadius: '8px' }}>
-                    <div>
-                      {t(dict.dashboard.wantsToRedeem, {
-                        name: redemption.user.name,
-                        title: redemption.reward.title,
-                        points: redemption.pointsCost ?? redemption.reward.pointsCost,
-                      })}
-                    </div>
-                    <div style={{ display: 'flex', gap: '0.5rem' }}>
-                      <button className="btn btn-secondary" onClick={() => handleApprove(redemption.id, true)}>{dict.common.approve}</button>
-                      <button className="btn btn-danger" onClick={() => handleApprove(redemption.id, false)}>{dict.common.reject}</button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {readyToUseRedemptions.length > 0 && (
             <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
               <h2 style={{ color: 'var(--secondary)', marginBottom: '1rem' }}>{dict.dashboard.readyToUseUnfulfilled}</h2>
@@ -414,7 +372,9 @@ export default function DashboardClient({
                         {t(dict.dashboard.requestedAt, { datetime: formatDateTime(redemption.timestamp) })}
                       </div>
                     </div>
-                    <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>{dict.dashboard.markAsUsed}</button>
+                    <button className="btn btn-secondary" disabled={usingId === redemption.id} onClick={() => handleMarkUsed(redemption.id)}>
+                      {usingId === redemption.id ? dict.common.saving : dict.dashboard.useCoupon}
+                    </button>
                   </div>
                 ))}
               </div>
@@ -447,11 +407,13 @@ export default function DashboardClient({
                           {isUsed && redemption.usedBy ? t(dict.dashboard.usedBy, { name: redemption.usedBy.name }) : ''}
                         </div>
                       </div>
-                      {redemption.status === 'APPROVED' && isUsed && (
+                      {(redemption.status === 'APPROVED' || redemption.status === 'PENDING') && isUsed && (
                         <button className="btn btn-outline" onClick={() => handleUndoUsed(redemption.id)}>{dict.dashboard.undo}</button>
                       )}
-                      {redemption.status === 'APPROVED' && !isUsed && (
-                        <button className="btn btn-secondary" onClick={() => handleMarkUsed(redemption.id)}>{dict.dashboard.markAsUsed}</button>
+                      {(redemption.status === 'APPROVED' || redemption.status === 'PENDING') && !isUsed && (
+                        <button className="btn btn-secondary" disabled={usingId === redemption.id} onClick={() => handleMarkUsed(redemption.id)}>
+                          {usingId === redemption.id ? dict.common.saving : dict.dashboard.useCoupon}
+                        </button>
                       )}
                     </div>
                   );
