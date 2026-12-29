@@ -15,6 +15,9 @@ export async function register() {
     const { ensureLegacyRedemptionPointsBackfilled } = await import('./lib/backfill-redemption-points');
     await ensureLegacyRedemptionPointsBackfilled();
 
+    const { migratePendingRedemptionsIntoWallet } = await import('./lib/redemption-store');
+    await migratePendingRedemptionsIntoWallet();
+
     const { invalidateSyncVersion } = await import('./lib/sync-version');
     invalidateSyncVersion();
   }

@@ -17,7 +17,7 @@ npm install
 npm run dev
 ```
 
-On first launch with an empty database, create the first parent account (name + PIN). After that, every family member can earn points, complete missions, and redeem rewards. Parents also keep admin tools for family members, PINs, the rewards catalog, and fulfillment. Mission submissions are approved by the person who created the mission, and nobody can approve their own work.
+On first launch with an empty database, create the first parent account (name + PIN). After that, every family member can earn points, complete missions, and redeem coupons. Redeeming spends points immediately and puts the coupon in that person's wallet. The owner can tap Use later; time coupons add minutes to today's play-time pool at that moment. Parents also keep admin tools for family members, PINs, and the coupon catalog. Mission submissions are approved by the person who created the mission, and nobody can approve their own work.
 
 ## Environment variables
 

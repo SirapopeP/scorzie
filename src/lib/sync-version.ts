@@ -96,7 +96,7 @@ async function computeSyncVersion(): Promise<string> {
       _count: { _all: true },
     }),
     prisma.redemption.count({
-      where: { status: 'APPROVED', usedAt: null },
+      where: { status: { in: ['APPROVED', 'PENDING'] }, usedAt: null },
     }),
     prisma.transaction.aggregate({
       _count: { _all: true },

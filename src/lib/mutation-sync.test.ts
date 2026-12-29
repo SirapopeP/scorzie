@@ -21,7 +21,6 @@ const WRITE_ACTIONS = [
   'deleteReward',
   'toggleRewardActive',
   'requestRedemption',
-  'updateRedemptionStatus',
   'markRedemptionUsed',
   'undoRedemptionUsed',
   'createMission',

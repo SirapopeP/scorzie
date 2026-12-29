@@ -106,7 +106,7 @@ model Redemption {
   rewardId  String
   user      User      @relation("RedemptionUser", fields: [userId], references: [id])
   userId    String
-  status    String    @default("PENDING") // 'PENDING', 'APPROVED', 'REJECTED'
+  status    String    @default("APPROVED") // 'APPROVED' (wallet), 'REJECTED' (legacy refunds). 'PENDING' is migrated into the wallet.
   pointsCost Int?
   timestamp DateTime  @default(now())
   usedAt    DateTime?

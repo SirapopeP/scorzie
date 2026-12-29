@@ -35,6 +35,7 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Redemption is already reviewed': 'redemptionAlreadyReviewed',
   'You cannot approve or reject your own redemption': 'cannotReviewOwnRedemption',
   'Only approved rewards can be marked as used': 'onlyApprovedCanBeUsed',
+  'Only wallet coupons can be used': 'onlyApprovedCanBeUsed',
   'This reward is already marked as used': 'rewardAlreadyUsed',
   'Only approved rewards can be marked as unused': 'onlyApprovedCanBeUnused',
   'This reward is already ready to use': 'rewardAlreadyReady',

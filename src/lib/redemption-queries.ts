@@ -16,7 +16,10 @@ export async function loadScopedRedemptions(userId?: string) {
     prisma.redemption.findMany({
       where: {
         ...scope,
-        OR: [{ status: 'PENDING' }, { status: 'APPROVED', usedAt: null }],
+        OR: [
+          { status: 'PENDING', usedAt: null },
+          { status: 'APPROVED', usedAt: null },
+        ],
       },
       include: redemptionInclude,
       orderBy: { timestamp: 'desc' },

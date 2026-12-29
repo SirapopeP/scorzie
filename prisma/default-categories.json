@@ -86,7 +86,7 @@
   {
     "slug": "reward-big-reward",
     "type": "REWARD",
-    "name": "Big Reward",
+    "name": "Big Coupon",
     "defaultPoints": 300,
     "sortOrder": 60
   }

@@ -3,7 +3,7 @@
 import { prisma } from './prisma';
 import { requireChild, requireParent, requireSession } from './auth';
 import { hashPin, validatePin } from './pin';
-import { getLocalDateKey, getMissionDateKey } from './dates';
+import { getMissionDateKey } from './dates';
 import { isColorMode, isThemeId } from './theme';
 import { getActiveCategories, resolveCategoryId } from './categories';
 import { attachAwardedPointsForUser } from './awarded-points-resolve';
@@ -12,20 +12,16 @@ import { applyMyProfile } from './profile';
 import type { ProfileUpdateInput } from './profile-validation';
 import { loadManagedMissions, loadMyMissionBoard } from './mission-queries';
 import { loadScopedRedemptions } from './redemption-queries';
+import {
+  redeemRewardForUser,
+  undoRedemptionUse,
+  markRedemptionUsedForActor,
+} from './redemption-store';
 import { decrementUserPointsIfEnough, incrementUserPoints } from './points';
 import { revalidateApp } from './revalidate-app';
 import { parseTimeBonusMinutes } from './time-pool';
-import {
-  addTimePoolBonusMinutes,
-  createDefaultTimePool,
-  removeTimePoolBonusMinutes,
-} from './time-pool-store';
-import {
-  missionApprovedReason,
-  redemptionRefundAmount,
-  rewardRefundReason,
-  rewardRequestedReason,
-} from './transaction-reasons';
+import { createDefaultTimePool } from './time-pool-store';
+import { missionApprovedReason } from './transaction-reasons';
 import { schedulePushNotification } from './push/schedule';
 import {
   notifyChildCouponUsed,
@@ -463,144 +459,36 @@ export async function toggleRewardActive(id: string, isActive: boolean) {
 // --- Redemptions ---
 export async function requestRedemption(rewardId: string) {
   const session = await requireSession();
-
-  await prisma.$transaction(async (tx) => {
-    const reward = await tx.reward.findUnique({ where: { id: rewardId } });
-    if (!reward || !reward.isActive) throw new Error('Reward not found');
-
-    const member = await tx.user.findUnique({ where: { id: session.id } });
-    if (!member) throw new Error('Family member not found');
-
-    const parentCount = await tx.user.count({ where: { role: 'PARENT' } });
-    const autoApprove = member.role === 'PARENT' && parentCount <= 1;
-    await decrementUserPointsIfEnough(tx, member.id, reward.pointsCost);
-
-    await tx.transaction.create({
-      data: {
-        userId: member.id,
-        amount: -reward.pointsCost,
-        reason: rewardRequestedReason(reward.title),
-        createdById: member.id,
-      },
-    });
-    await tx.redemption.create({
-      data: {
-        userId: member.id,
-        rewardId,
-        status: autoApprove ? 'APPROVED' : 'PENDING',
-        pointsCost: reward.pointsCost,
-      },
-    });
-  });
+  const redeemed = await redeemRewardForUser(session.id, rewardId);
 
   revalidateApp();
 
   if (session.role === 'CHILD') {
-    schedulePushNotification(async () => {
-      const reward = await prisma.reward.findUnique({
-        where: { id: rewardId },
-        select: { title: true, timeMinutes: true },
-      });
-      if (!reward) return;
-      await notifyChildRewardRedeemed({
+    schedulePushNotification(() =>
+      notifyChildRewardRedeemed({
         actorId: session.id,
         actorRole: session.role,
         actorName: session.name,
-        rewardTitle: reward.title,
-        timeMinutes: reward.timeMinutes,
-      });
-    });
-  }
-}
-
-export async function updateRedemptionStatus(id: string, status: 'APPROVED' | 'REJECTED') {
-  const parent = await requireParent();
-
-  const redemption = await prisma.redemption.findUnique({
-    where: { id },
-    include: { reward: true, user: { select: publicUserSelect } },
-  });
-
-  if (!redemption) throw new Error('Redemption not found');
-  if (redemption.status !== 'PENDING') throw new Error('Redemption is already reviewed');
-  if (redemption.userId === parent.id) {
-    throw new Error('You cannot approve or reject your own redemption');
+        rewardTitle: redeemed.rewardTitle,
+        timeMinutes: redeemed.timeMinutes,
+      }),
+    );
   }
 
-  const refundAmount = redemptionRefundAmount(redemption);
-
-  await prisma.$transaction(async (tx) => {
-    const updated = await tx.redemption.updateMany({
-      where: { id, status: 'PENDING' },
-      data: { status },
-    });
-    if (updated.count !== 1) {
-      throw new Error('Redemption is already reviewed');
-    }
-
-    if (status === 'REJECTED') {
-      await incrementUserPoints(tx, redemption.userId, refundAmount);
-      await tx.transaction.create({
-        data: {
-          userId: redemption.userId,
-          amount: refundAmount,
-          reason: rewardRefundReason(redemption.reward.title),
-          createdById: parent.id,
-        },
-      });
-    }
-  });
-
-  revalidateApp();
+  return redeemed;
 }
 
 export async function markRedemptionUsed(id: string) {
-  const parent = await requireParent();
-
-  const usedDetails = await prisma.$transaction(async (tx) => {
-    const redemption = await tx.redemption.findUnique({
-      where: { id },
-      include: {
-        reward: { select: { title: true, timeMinutes: true } },
-        user: { select: { name: true, role: true } },
-      },
-    });
-    if (!redemption) throw new Error('Redemption not found');
-    if (redemption.status !== 'APPROVED') {
-      throw new Error('Only approved rewards can be marked as used');
-    }
-    if (redemption.usedAt) {
-      throw new Error('This reward is already marked as used');
-    }
-
-    const usedAt = new Date();
-    const marked = await tx.redemption.updateMany({
-      where: { id, status: 'APPROVED', usedAt: null },
-      data: {
-        usedAt,
-        usedById: parent.id,
-      },
-    });
-    if (marked.count !== 1) {
-      throw new Error('This reward is already marked as used');
-    }
-
-    const timeMinutes = redemption.reward.timeMinutes;
-    if (timeMinutes > 0) {
-      await addTimePoolBonusMinutes(tx, redemption.userId, timeMinutes, usedAt);
-    }
-    return {
-      addedMinutes: timeMinutes,
-      ownerName: redemption.user.name,
-      ownerRole: redemption.user.role,
-      rewardTitle: redemption.reward.title,
-    };
-  });
+  const session = await requireSession();
+  const usedDetails = await markRedemptionUsedForActor(
+    { id: session.id, role: session.role },
+    id,
+  );
 
   revalidateApp();
   schedulePushNotification(() =>
     notifyChildCouponUsed({
-      actorId: parent.id,
+      actorId: session.id,
       ownerName: usedDetails.ownerName,
       ownerRole: usedDetails.ownerRole,
       rewardTitle: usedDetails.rewardTitle,
@@ -612,38 +500,7 @@ export async function markRedemptionUsed(id: string) {
 
 export async function undoRedemptionUsed(id: string) {
   await requireParent();
-
-  await prisma.$transaction(async (tx) => {
-    const redemption = await tx.redemption.findUnique({
-      where: { id },
-      include: { reward: { select: { timeMinutes: true } } },
-    });
-    if (!redemption) throw new Error('Redemption not found');
-    if (redemption.status !== 'APPROVED') {
-      throw new Error('Only approved rewards can be marked as unused');
-    }
-    if (!redemption.usedAt) {
-      throw new Error('This reward is already ready to use');
-    }
-
-    const usedAt = redemption.usedAt;
-    const unmarked = await tx.redemption.updateMany({
-      where: { id, status: 'APPROVED', usedAt: { not: null } },
-      data: {
-        usedAt: null,
-        usedById: null,
-      },
-    });
-    if (unmarked.count !== 1) {
-      throw new Error('This reward is already ready to use');
-    }
-
-    const timeMinutes = redemption.reward.timeMinutes;
-    if (timeMinutes > 0 && getLocalDateKey(usedAt) === getLocalDateKey()) {
-      await removeTimePoolBonusMinutes(tx, redemption.userId, timeMinutes);
-    }
-  });
-
+  await undoRedemptionUse(id);
   revalidateApp();
 }
 

@@ -442,10 +442,13 @@ function redemptionHistoryWhere(filters: OverviewFilters): Prisma.RedemptionWher
   }
 
   if (filters.status === 'USED') {
-    where.status = 'APPROVED';
+    where.status = { in: ['APPROVED', 'PENDING'] };
     where.usedAt = { not: null };
   } else if (filters.status === 'APPROVED') {
-    where.status = 'APPROVED';
+    where.status = { in: ['APPROVED', 'PENDING'] };
+    where.usedAt = null;
+  } else if (filters.status === 'PENDING') {
+    where.status = 'PENDING';
     where.usedAt = null;
   } else if (filters.status !== 'ALL') {
     where.status = filters.status;
