@@ -177,7 +177,9 @@ describe('daily time pool sqlite migration and coupon credit', { concurrency: 1 
 
     migrateDeploy(databaseUrl);
 
-    ({ prisma } = await import('./prisma.ts'));
+    const prismaModule = await import('./prisma.ts');
+    prisma = prismaModule.prisma;
+    await prismaModule.ensureSqliteReady();
     ({ loadTimePoolView, addTimePoolBonusMinutes } = await import('./time-pool-store.ts'));
   });
 

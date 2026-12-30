@@ -335,6 +335,7 @@ export async function getRewards(activeOnly = false) {
     orderBy: { pointsCost: 'asc' },
     include: {
       proposedBy: { select: namedUserSelect },
+      createdBy: { select: namedUserSelect },
       category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
     },
   });
@@ -347,7 +348,7 @@ export async function createReward(data: {
   categoryId?: string | null;
   timeMinutes?: number;
 }) {
-  await requireParent();
+  const parent = await requireParent();
   const title = data.title.trim();
   if (!title) throw new Error('Title is required');
   if (!Number.isInteger(data.pointsCost) || data.pointsCost <= 0) {
@@ -364,6 +365,7 @@ export async function createReward(data: {
       imageUrl: data.imageUrl,
       categoryId,
       timeMinutes,
+      createdById: parent.id,
     },
   });
   revalidateApp();
@@ -423,6 +425,7 @@ export async function proposeReward(data: {
       pointsCost: data.pointsCost,
       isActive: false,
       proposedById: child.id,
+      createdById: child.id,
       categoryId,
     },
   });

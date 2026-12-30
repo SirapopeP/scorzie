@@ -1,1 +1,1 @@
-export { default } from '@/components/MissionsManager';
+export { default } from '@/components/MissionsPageClient';

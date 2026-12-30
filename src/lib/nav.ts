@@ -63,9 +63,16 @@ export function getNavItems(role: AppRole, dict: Dictionary): NavItem[] {
     },
     {
       href: '/child/missions',
-      label: dict.nav.createMissions,
-      shortLabel: dict.nav.createMissionsShort,
+      label: dict.nav.missions,
+      shortLabel: dict.nav.missionsShort,
       icon: 'missions',
+      match: 'prefix',
+    },
+    {
+      href: '/child/rewards',
+      label: dict.nav.rewards,
+      shortLabel: dict.nav.rewardsShort,
+      icon: 'rewards',
       match: 'prefix',
     },
     {

@@ -144,7 +144,7 @@ function MissionFields({
         value={form.categoryId}
         onChange={handleCategoryChange}
       />
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
+      <div className="mission-form-grid">
         <div>
           <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.missions.points}</label>
           <input
@@ -218,14 +218,18 @@ export default function MissionsManager({
   categories,
   currentUserId,
   canModerateAll = false,
-  heading,
+  createOpen,
+  onCreateOpenChange,
+  hideList = false,
 }: {
   missions: Mission[];
   assignableMembers: FamilyMember[];
   categories: CategoryOption[];
   currentUserId: string;
   canModerateAll?: boolean;
-  heading?: string;
+  createOpen: boolean;
+  onCreateOpenChange: (open: boolean) => void;
+  hideList?: boolean;
 }) {
   const { dict, t, getErrorMessage } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
@@ -242,11 +246,16 @@ export default function MissionsManager({
     return member.id !== currentUserId;
   });
   const editCategories = categoriesForForm(categories, editingMission);
-  const pageHeading = heading ?? (canModerateAll ? dict.missions.manageTitle : dict.missions.createdByYouTitle);
 
   const resetEdit = () => {
     setEditForm(emptyForm);
     setEditingId(null);
+  };
+
+  const closeCreate = () => {
+    onCreateOpenChange(false);
+    setCreateForm(emptyForm);
+    setError('');
   };
 
   const handleCreate = async (e: React.FormEvent) => {
@@ -262,7 +271,7 @@ export default function MissionsManager({
         assignedUserId: createForm.assignedUserId || null,
         categoryId: createForm.categoryId || null,
       });
-      setCreateForm(emptyForm);
+      closeCreate();
       refreshAfterMutation();
     } catch (err) {
       setError(getErrorMessage(err));
@@ -327,149 +336,156 @@ export default function MissionsManager({
   const canReopen = (mission: Mission) =>
     Boolean(mission.canReopen) && mission.createdById === currentUserId;
   const isParentEditing = canModerateAll && Boolean(editingMission);
-  const isCreatorEditing = !canModerateAll && Boolean(editingId);
 
   return (
     <div>
-      <h1 style={{ marginBottom: '2rem' }}>{pageHeading}</h1>
-      {error && !isParentEditing && (
-        <div className="error-banner" style={{ marginBottom: '2rem' }}>
+      {error && !createOpen && !editingMission && (
+        <div className="error-banner" style={{ marginBottom: '1.5rem' }}>
           {error}
         </div>
       )}
 
-      <div className="glass-panel" style={{ padding: '2rem', marginBottom: '3rem' }}>
-        <h2 style={{ marginBottom: '1.5rem' }}>{isCreatorEditing ? dict.missions.editMission : dict.missions.createNew}</h2>
-        <form onSubmit={isCreatorEditing ? handleOwnEdit : handleCreate} style={{ display: 'grid', gap: '1rem' }}>
-          <MissionFields
-            form={isCreatorEditing ? editForm : createForm}
-            setForm={isCreatorEditing ? setEditForm : setCreateForm}
-            assignOptions={isCreatorEditing ? editAssignOptions : createAssignOptions}
-            categories={isCreatorEditing ? editCategories : categories}
-            categorySelectId={isCreatorEditing ? 'edit-mission-category' : 'create-mission-category'}
-            frequencyLocked={Boolean(isCreatorEditing && editingMission?.frequencyLocked)}
-            onDirty={() => setError('')}
-          />
-          <div style={{ display: 'flex', gap: '1rem' }}>
-            {isCreatorEditing && (
-              <button type="button" className="btn btn-outline" onClick={resetEdit}>
-                {dict.common.cancel}
-              </button>
-            )}
-            <button type="submit" className="btn btn-primary" disabled={loading}>
-              {loading ? dict.common.saving : isCreatorEditing ? dict.missions.saveChanges : dict.missions.createMission}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      <h2>{dict.missions.existing}</h2>
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', marginTop: '1.5rem' }}>
-        {missions.length === 0 && <p className="text-muted">{dict.missions.noneYet}</p>}
-        {missions.map((mission) => (
-          <div
-            key={mission.id}
-            className="glass-panel"
-            style={{
-              padding: '1.5rem',
-              display: 'flex',
-              justifyContent: 'space-between',
-              gap: '1rem',
-              alignItems: 'center',
-              opacity: mission.isActive ? 1 : 0.65,
-              flexWrap: 'wrap',
-            }}
-          >
-            <div>
-              <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-                <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{mission.title}</div>
-                <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                  {mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
-                </span>
-                <CategoryBadge category={mission.category} />
-                {!mission.isActive && (
+      {!hideList && (
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {missions.length === 0 && <p className="text-muted">{dict.missions.noneYet}</p>}
+          {missions.map((mission) => (
+            <div
+              key={mission.id}
+              className="glass-panel"
+              style={{
+                padding: '1.5rem',
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: '1rem',
+                alignItems: 'center',
+                opacity: mission.isActive ? 1 : 0.65,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div>
+                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{mission.title}</div>
                   <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                    {dict.common.inactive}
+                    {mission.frequency === 'DAILY' ? dict.common.daily : dict.common.oneTime}
                   </span>
-                )}
-                {(mission.round ?? 1) > 1 && (
-                  <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
-                    {t(dict.common.round, { round: mission.round ?? 1 })}
-                  </span>
-                )}
-              </div>
-              {mission.description && (
-                <div className="text-muted" style={{ marginTop: '0.35rem' }}>
-                  {mission.description}
+                  <CategoryBadge category={mission.category} />
+                  {!mission.isActive && (
+                    <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
+                      {dict.common.inactive}
+                    </span>
+                  )}
+                  {(mission.round ?? 1) > 1 && (
+                    <span className="btn btn-outline" style={{ padding: '0.2rem 0.7rem', fontSize: '0.8rem' }}>
+                      {t(dict.common.round, { round: mission.round ?? 1 })}
+                    </span>
+                  )}
                 </div>
-              )}
-              <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.35rem' }}>
-                {mission.points} {dict.common.pts}
-                <span className="text-muted" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>
-                  {mission.assignedUser
-                    ? t(dict.missions.assignedTo, { name: mission.assignedUser.name })
-                    : dict.missions.openToFamily}
-                </span>
+                {mission.description && (
+                  <div className="text-muted" style={{ marginTop: '0.35rem' }}>
+                    {mission.description}
+                  </div>
+                )}
+                <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginTop: '0.35rem' }}>
+                  {mission.points} {dict.common.pts}
+                  <span className="text-muted" style={{ fontWeight: 'normal', marginLeft: '0.5rem' }}>
+                    {mission.assignedUser
+                      ? t(dict.missions.assignedTo, { name: mission.assignedUser.name })
+                      : dict.missions.openToFamily}
+                  </span>
+                </div>
+                <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
+                  {t(dict.missions.createdBy, { name: mission.createdBy?.name ?? dict.missions.formerMember })}
+                </div>
               </div>
-              <div className="text-muted" style={{ fontSize: '0.85rem', marginTop: '0.25rem' }}>
-                {t(dict.missions.createdBy, { name: mission.createdBy?.name ?? dict.missions.formerMember })}
-              </div>
-            </div>
-            {canManage(mission) && (
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-                <button className="btn btn-outline" onClick={() => startEdit(mission)}>
-                  {dict.common.edit}
-                </button>
-                {canReopen(mission) && (
+              {canManage(mission) && (
+                <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <button className="btn btn-outline" onClick={() => startEdit(mission)}>
+                    {dict.common.edit}
+                  </button>
+                  {canReopen(mission) && (
+                    <button
+                      className="btn btn-secondary"
+                      onClick={async () => {
+                        try {
+                          await reopenMission(mission.id);
+                          refreshAfterMutation();
+                        } catch (err) {
+                          setError(getErrorMessage(err));
+                        }
+                      }}
+                    >
+                      {dict.missions.reopen}
+                    </button>
+                  )}
                   <button
-                    className="btn btn-secondary"
+                    className={`btn ${mission.isActive ? 'btn-danger' : 'btn-secondary'}`}
                     onClick={async () => {
                       try {
-                        await reopenMission(mission.id);
+                        await toggleMissionActive(mission.id, !mission.isActive);
                         refreshAfterMutation();
                       } catch (err) {
                         setError(getErrorMessage(err));
                       }
                     }}
                   >
-                    {dict.missions.reopen}
+                    {mission.isActive ? dict.missions.deactivate : dict.missions.activate}
                   </button>
-                )}
-                <button
-                  className={`btn ${mission.isActive ? 'btn-danger' : 'btn-secondary'}`}
-                  onClick={async () => {
-                    try {
-                      await toggleMissionActive(mission.id, !mission.isActive);
-                      refreshAfterMutation();
-                    } catch (err) {
-                      setError(getErrorMessage(err));
-                    }
-                  }}
-                >
-                  {mission.isActive ? dict.missions.deactivate : dict.missions.activate}
-                </button>
-                <button
-                  className="btn btn-danger"
-                  onClick={async () => {
-                    if (confirm(dict.missions.deleteConfirm)) {
-                      try {
-                        await deleteMission(mission.id);
-                        refreshAfterMutation();
-                      } catch (err) {
-                        setError(getErrorMessage(err));
+                  <button
+                    className="btn btn-danger"
+                    onClick={async () => {
+                      if (confirm(dict.missions.deleteConfirm)) {
+                        try {
+                          await deleteMission(mission.id);
+                          refreshAfterMutation();
+                        } catch (err) {
+                          setError(getErrorMessage(err));
+                        }
                       }
-                    }
-                  }}
-                >
-                  {dict.common.delete}
-                </button>
+                    }}
+                  >
+                    {dict.common.delete}
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {createOpen && (
+        <Modal labelledBy="create-mission-title" maxWidth="560px">
+          <div className="modal-header">
+            <h2 id="create-mission-title">{dict.missions.createNew}</h2>
+            {error && (
+              <div className="error-banner" style={{ marginTop: '1rem' }}>
+                {error}
               </div>
             )}
           </div>
-        ))}
-      </div>
+          <form className="modal-form" onSubmit={handleCreate}>
+            <div className="modal-body" style={{ display: 'grid', gap: '1rem' }}>
+              <MissionFields
+                form={createForm}
+                setForm={setCreateForm}
+                assignOptions={createAssignOptions}
+                categories={categories}
+                categorySelectId="create-mission-category"
+                onDirty={() => setError('')}
+              />
+            </div>
+            <div className="modal-footer">
+              <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={closeCreate}>
+                {dict.common.cancel}
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.missions.createMission}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
 
-      {isParentEditing && editingMission && (
+      {editingMission && (
         <Modal labelledBy="edit-mission-title" maxWidth="560px">
           <div className="modal-header">
             <h2 id="edit-mission-title">{dict.missions.editMission}</h2>
@@ -482,15 +498,15 @@ export default function MissionsManager({
               </div>
             )}
           </div>
-          <form className="modal-form" onSubmit={handleParentEdit}>
+          <form className="modal-form" onSubmit={isParentEditing ? handleParentEdit : handleOwnEdit}>
             <div className="modal-body" style={{ display: 'grid', gap: '1rem' }}>
               <MissionFields
                 form={editForm}
                 setForm={setEditForm}
                 assignOptions={editAssignOptions}
                 categories={editCategories}
-                categorySelectId="parent-edit-mission-category"
-                includeActiveStatus
+                categorySelectId="edit-mission-category"
+                includeActiveStatus={isParentEditing}
                 frequencyLocked={Boolean(editingMission.frequencyLocked)}
                 onDirty={() => setError('')}
               />
