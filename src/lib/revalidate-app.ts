@@ -11,6 +11,7 @@ export function revalidateApp() {
   revalidatePath('/parent/family');
   revalidatePath('/child');
   revalidatePath('/child/missions');
+  revalidatePath('/child/rewards');
   revalidatePath('/overview');
   revalidatePath('/minigame');
   revalidatePath('/minigame/collection');

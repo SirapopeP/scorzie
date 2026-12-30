@@ -22,6 +22,7 @@ model User {
   redemptions          Redemption[]  @relation("RedemptionUser")
   fulfilledRedemptions Redemption[]  @relation("RedemptionUsedBy")
   proposedRewards      Reward[]      @relation("RewardProposedBy")
+  createdRewards       Reward[]      @relation("RewardCreatedBy")
 
   createdMissions     Mission[]           @relation("MissionCreatedBy")
   assignedMissions    Mission[]           @relation("MissionAssignedUser")
@@ -95,9 +96,13 @@ model Reward {
   isActive     Boolean      @default(true)
   proposedBy   User?        @relation("RewardProposedBy", fields: [proposedById], references: [id])
   proposedById String?
+  createdBy    User?        @relation("RewardCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById  String?
   category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   categoryId   String?
   redemptions  Redemption[]
+
+  @@index([createdById])
 }
 
 model Redemption {

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import StatusBadge from './StatusBadge';
 import CategoryBadge from './CategoryBadge';
 import { useI18n } from '@/components/I18nProvider';
@@ -29,12 +30,16 @@ export default function DashboardMissions({
   submittingMissionId,
   onNoteChange,
   onSubmit,
+  allHref,
+  hideTitle = false,
 }: {
   missions: DashboardMissionCard[];
   missionNotes: Record<string, string>;
   submittingMissionId: string | null;
   onNoteChange: (missionId: string, note: string) => void;
   onSubmit: (missionId: string) => void;
+  allHref?: string;
+  hideTitle?: boolean;
 }) {
   const { dict, t } = useI18n();
   const [completedExpanded, setCompletedExpanded] = useState(false);
@@ -113,7 +118,14 @@ export default function DashboardMissions({
 
   return (
     <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem' }}>
-      <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.missions}</h2>
+      {!hideTitle && (
+        <h2 style={{ marginBottom: allHref ? '0.5rem' : '1.5rem' }}>{dict.dashboard.missions}</h2>
+      )}
+      {allHref && (
+        <Link href={allHref} className="section-page-link">
+          {dict.dashboard.openMissionsPage}
+        </Link>
+      )}
       <h3 style={{ marginBottom: '1rem' }}>{dict.dashboard.dailyMissions}</h3>
       {renderMissionList(dailyMissions, dict.dashboard.noDailyMissions)}
       <h3 style={{ margin: '2rem 0 1rem' }}>{dict.dashboard.oneTimeMissions}</h3>

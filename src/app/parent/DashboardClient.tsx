@@ -239,6 +239,9 @@ export default function DashboardClient({
 
           <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
             <h2 style={{ marginBottom: '0.5rem', color: 'var(--secondary)' }}>{dict.dashboard.myCoupons}</h2>
+            <Link href="/parent/rewards?tab=wallet" className="section-page-link">
+              {dict.dashboard.openCouponsPage}
+            </Link>
             <p className="text-muted">{dict.dashboard.readyToUseHint}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
               {readyToUseMine.length === 0 && <p className="text-muted">{dict.dashboard.noUnusedRewards}</p>}
@@ -288,11 +291,15 @@ export default function DashboardClient({
             submittingMissionId={submittingMissionId}
             onNoteChange={(missionId, note) => setMissionNotes((current) => ({ ...current, [missionId]: note }))}
             onSubmit={handleSubmitMission}
+            allHref="/parent/missions?tab=mine"
           />
 
           <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
             <div>
-              <h2 style={{ marginBottom: '1.5rem' }}>{dict.dashboard.rewardsStore}</h2>
+              <h2 style={{ marginBottom: '0.5rem' }}>{dict.dashboard.rewardsStore}</h2>
+            <Link href="/parent/rewards?tab=wallet" className="section-page-link">
+              {dict.dashboard.openCouponsPage}
+            </Link>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginBottom: '3rem' }}>
                 {storeRewards.length === 0 && <p className="text-muted">{dict.dashboard.noRewardsYet}</p>}
                 {storeRewards.map((reward) => (

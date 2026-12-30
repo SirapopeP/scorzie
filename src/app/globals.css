@@ -1071,6 +1071,7 @@ p {
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   padding: 0.5rem 1.25rem 1rem;
+  align-content: start;
 }
 
 .modal-footer {
@@ -1080,6 +1081,158 @@ p {
   padding: 0.85rem 1.25rem calc(0.85rem + env(safe-area-inset-bottom, 0px));
   border-top: 1px solid var(--border);
   background: var(--surface-solid);
+}
+
+@media (max-width: 767px) {
+  .modal-overlay {
+    padding: 0;
+    align-items: stretch;
+  }
+
+  .modal-content {
+    max-width: none !important;
+    width: 100%;
+    height: var(--modal-vv-height, 100dvh);
+    max-height: var(--modal-vv-height, 100dvh);
+    border-radius: 0;
+    border-left: 0;
+    border-right: 0;
+  }
+}
+
+.page-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1.25rem;
+}
+
+.page-toolbar h1 {
+  margin: 0;
+}
+
+.page-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 48px;
+  padding: 0.7rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--text-primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: center;
+}
+
+@media (max-width: 767px) {
+  .page-tab {
+    font-size: 0.86rem;
+    padding: 0.65rem 0.45rem;
+  }
+}
+
+.page-tab.is-active {
+  background: var(--primary);
+  color: var(--on-primary);
+  border-color: var(--primary);
+}
+
+.page-tab-badge {
+  min-width: 1.35rem;
+  height: 1.35rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 0.75rem;
+  line-height: 1.35rem;
+  text-align: center;
+}
+
+.page-tab.is-active .page-tab-badge {
+  background: var(--on-primary);
+  color: var(--primary);
+}
+
+.coupon-wallet-owned {
+  padding: 1.5rem;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--secondary);
+}
+
+.coupon-wallet-owned h2,
+.coupon-wallet-shop h2 {
+  margin-bottom: 0.4rem;
+}
+
+.coupon-wallet-shop {
+  margin-bottom: 1.5rem;
+}
+
+.coupon-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+.coupon-owned-card,
+.coupon-shop-card {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.coupon-owned-card h3,
+.coupon-shop-card h3 {
+  margin: 0;
+}
+
+.coupon-owned-status {
+  color: var(--secondary);
+  font-weight: 700;
+}
+
+.coupon-shop-cost {
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.coupon-owned-card .btn,
+.coupon-shop-card .btn {
+  margin-top: auto;
+}
+
+.mission-form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 767px) {
+  .mission-form-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.section-page-link {
+  display: inline-flex;
+  margin: -0.5rem 0 1.25rem;
+  font-weight: 700;
 }
 
 .theme-picker {

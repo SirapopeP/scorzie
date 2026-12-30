@@ -112,6 +112,7 @@ async function computeSyncVersion(): Promise<string> {
         timeMinutes: true,
         isActive: true,
         proposedById: true,
+        createdById: true,
         categoryId: true,
       },
     }),
