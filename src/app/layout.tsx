@@ -1,14 +1,25 @@
 import type { Metadata, Viewport } from "next";
 import { headers } from "next/headers";
 import Script from "next/script";
+import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { getDictionary, getServerLocale } from "@/lib/i18n/server";
+import { APPLE_SPLASH_SCREENS } from "@/lib/splash-screens";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-script";
 import { resolveViewport } from "@/lib/viewport";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { I18nProvider } from "@/components/I18nProvider";
+import RouteLoadingOverlay from "@/components/RouteLoadingOverlay";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import "./globals.css";
+
+const CRITICAL_BACKGROUND_CSS = `
+html { background: #F3F8FC; }
+html[data-mode='dark'], html.dark { background: #101820; }
+@media (prefers-color-scheme: dark) {
+  html:not([data-mode='light']) { background: #101820; }
+}
+`;
 
 export async function generateMetadata(): Promise<Metadata> {
   const locale = await getServerLocale();
@@ -22,6 +33,10 @@ export async function generateMetadata(): Promise<Metadata> {
       capable: true,
       title: dict.common.appName,
       statusBarStyle: "default",
+      startupImage: APPLE_SPLASH_SCREENS.map((screen) => ({
+        url: screen.src,
+        media: screen.media,
+      })),
     },
     icons: {
       icon: [
@@ -46,8 +61,8 @@ export async function generateViewport(): Promise<Viewport> {
       headerStore.get("sec-ch-ua-mobile"),
     ),
     themeColor: [
-      { media: "(prefers-color-scheme: light)", color: "#1F6B62" },
-      { media: "(prefers-color-scheme: dark)", color: "#143F3C" },
+      { media: "(prefers-color-scheme: light)", color: "#2B7BB9" },
+      { media: "(prefers-color-scheme: dark)", color: "#101820" },
     ],
   };
 }
@@ -63,6 +78,7 @@ export default async function RootLayout({
   return (
     <html lang={locale} suppressHydrationWarning>
       <body>
+        <style dangerouslySetInnerHTML={{ __html: CRITICAL_BACKGROUND_CSS }} />
         <Script id="kidrewards-theme-bootstrap" strategy="beforeInteractive">
           {THEME_BOOTSTRAP_SCRIPT}
         </Script>
@@ -73,6 +89,9 @@ export default async function RootLayout({
             initialColorMode={session?.colorMode}
           >
             {children}
+            <Suspense fallback={null}>
+              <RouteLoadingOverlay />
+            </Suspense>
           </ThemeProvider>
         </I18nProvider>
         <ServiceWorkerRegister />

@@ -3,7 +3,7 @@
 type PageTab<T extends string> = {
   id: T;
   label: string;
-  count: number;
+  count?: number;
   badge?: number;
 };
 
@@ -36,7 +36,7 @@ export default function PageTabs<T extends string>({
             onClick={() => onChange(tab.id)}
           >
             <span>
-              {tab.label} ({tab.count})
+              {typeof tab.count === 'number' ? `${tab.label} (${tab.count})` : tab.label}
             </span>
             {tab.badge && tab.badge > 0 ? (
               <span className="page-tab-badge" aria-label={pendingLabel}>

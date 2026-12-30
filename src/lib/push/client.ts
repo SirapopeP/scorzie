@@ -15,7 +15,7 @@ export async function ensurePushServiceWorker(): Promise<ServiceWorkerRegistrati
     await navigator.serviceWorker.ready;
     return existing;
   }
-  return navigator.serviceWorker.register('/sw.js');
+  return navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' });
 }
 
 export function serializeBrowserSubscription(subscription: PushSubscription) {

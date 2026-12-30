@@ -14,6 +14,7 @@ import DashboardMissions, { type DashboardMissionCard } from '@/components/Dashb
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
 import StatusBadge from '@/components/StatusBadge';
 import BalanceHero from '@/components/BalanceHero';
+import PageTabs from '@/components/PageTabs';
 import TimePoolCard from '@/components/TimePoolCard';
 import TimeBonusBadge from '@/components/TimeBonusBadge';
 import CategoryBadge from '@/components/CategoryBadge';
@@ -199,14 +200,15 @@ export default function DashboardClient({
   return (
     <div>
       <h1 style={{ marginBottom: '1rem' }}>{dict.dashboard.parentTitle}</h1>
-      <div style={{ display: 'flex', gap: '0.75rem', marginBottom: '2rem', flexWrap: 'wrap' }}>
-        <button className={`btn ${tab === 'mine' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('mine')}>
-          {dict.dashboard.myPointsAndRewards}
-        </button>
-        <button className={`btn ${tab === 'admin' ? 'btn-primary' : 'btn-outline'}`} onClick={() => setTab('admin')}>
-          {dict.dashboard.familyAdmin}
-        </button>
-      </div>
+      <PageTabs
+        tabs={[
+          { id: 'mine', label: dict.dashboard.myPointsAndRewards },
+          { id: 'admin', label: dict.dashboard.familyAdmin },
+        ]}
+        value={tab}
+        onChange={setTab}
+        ariaLabel={dict.dashboard.parentTabsAria}
+      />
       {error && (
         <div className="error-banner" style={{ marginBottom: '2rem' }}>
           {error}
