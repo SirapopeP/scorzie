@@ -34,6 +34,15 @@ Development uses a built-in `SESSION_SECRET` fallback when the variable is unset
 
 Web Push stays off until all three `VAPID_*` variables are set. Generate a key pair with `npx web-push generate-vapid-keys`. The public key is served only to logged-in users; do not put the private key in a `NEXT_PUBLIC_` variable.
 
+## PWA icons and splash screens
+
+```bash
+npm run icons
+npm run splash
+```
+
+`npm run splash` regenerates the iPhone and iPad `apple-touch-startup-image` files in `public/splash`. After changing those images, remove the Home Screen icon and add KidRewards again so iOS picks up the new launch screen.
+
 ## Docker / Railway
 
 The production image stores SQLite on the `/app/data` volume, runs Prisma migrations automatically on startup, and seeds default mission and reward categories if they are missing.
