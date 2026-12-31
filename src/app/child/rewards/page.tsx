@@ -1,4 +1,4 @@
-import { getRewardCategories, getRewards, getRedemptions } from '@/lib/actions';
+import { getChildCouponProposals, getRewardCategories, getRewards, getRedemptions } from '@/lib/actions';
 import { getSession } from '@/lib/auth-actions';
 import RewardsClient from '@/app/parent/rewards/RewardsClient';
 import { redirect } from 'next/navigation';
@@ -9,10 +9,11 @@ export default async function ChildRewardsPage() {
   const session = await getSession();
   if (!session || session.role !== 'CHILD') redirect('/');
 
-  const [storeRewards, redemptions, categories] = await Promise.all([
+  const [storeRewards, redemptions, categories, proposals] = await Promise.all([
     getRewards(true),
     getRedemptions(session.id),
     getRewardCategories(),
+    getChildCouponProposals(),
   ]);
 
   return (
@@ -25,6 +26,7 @@ export default async function ChildRewardsPage() {
         storeRewards={storeRewards}
         redemptions={redemptions}
         categories={categories}
+        proposals={proposals}
       />
     </div>
   );

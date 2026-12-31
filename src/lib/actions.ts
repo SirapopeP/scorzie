@@ -341,6 +341,17 @@ export async function getRewards(activeOnly = false) {
   });
 }
 
+export async function getChildCouponProposals() {
+  const child = await requireChild();
+  return prisma.reward.findMany({
+    where: { proposedById: child.id },
+    orderBy: { createdAt: 'desc' },
+    include: {
+      category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
+    },
+  });
+}
+
 export async function createReward(data: {
   title: string;
   pointsCost: number;
@@ -444,6 +455,24 @@ export async function deleteReward(id: string) {
   }
 
   await prisma.reward.delete({ where: { id } });
+  revalidateApp();
+}
+
+export async function rejectCouponProposal(id: string) {
+  await requireParent();
+  const reward = await prisma.reward.findUnique({
+    where: { id },
+    select: { id: true, proposedById: true, isActive: true, proposalRejected: true },
+  });
+  if (!reward) throw new Error('Reward not found');
+  if (!reward.proposedById || reward.isActive || reward.proposalRejected) {
+    throw new Error('Reward not found');
+  }
+
+  await prisma.reward.update({
+    where: { id: reward.id },
+    data: { proposalRejected: true, isActive: false },
+  });
   revalidateApp();
 }
 

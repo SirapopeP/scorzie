@@ -2,7 +2,8 @@ export const MISSIONS_TAB_STORAGE_KEY = 'kidrewards.missions.tab';
 export const COUPONS_TAB_STORAGE_KEY = 'kidrewards.coupons.tab';
 
 export type MissionsTab = 'mine' | 'created';
-export type CouponsTab = 'wallet' | 'created';
+export type CouponsTab = 'wallet' | 'created' | 'propose';
+export type CouponProposalStatus = 'PENDING' | 'APPROVED' | 'REJECTED';
 
 export type MissionBoardStatus = 'AVAILABLE' | 'PENDING' | 'COMPLETED';
 
@@ -12,7 +13,7 @@ export function parseMissionsTab(value: string | null | undefined): MissionsTab 
 }
 
 export function parseCouponsTab(value: string | null | undefined): CouponsTab | null {
-  if (value === 'wallet' || value === 'created') return value;
+  if (value === 'wallet' || value === 'created' || value === 'propose') return value;
   return null;
 }
 
@@ -31,6 +32,7 @@ export function resolveCouponsTab(
 ): CouponsTab {
   const parsed = parseCouponsTab(requested);
   if (parsed === 'created' && !canSeeCreated) return 'wallet';
+  if (parsed === 'propose' && canSeeCreated) return 'wallet';
   return parsed ?? 'wallet';
 }
 
@@ -106,11 +108,63 @@ export function filterCreatedRewards<
   return rewards.filter((reward) => isVisibleCreatedItem(rewardCreatorId(reward), userId, role));
 }
 
+export function isRejectedCouponProposal(reward: {
+  proposedById?: string | null;
+  proposalRejected?: boolean | null;
+}): boolean {
+  return Boolean(reward.proposedById) && Boolean(reward.proposalRejected);
+}
+
 export function isPendingCouponProposal(reward: {
   proposedById?: string | null;
   isActive: boolean;
+  proposalRejected?: boolean | null;
 }): boolean {
-  return Boolean(reward.proposedById) && !reward.isActive;
+  return Boolean(reward.proposedById) && !reward.isActive && !isRejectedCouponProposal(reward);
+}
+
+export function couponProposalStatus(reward: {
+  proposedById?: string | null;
+  isActive: boolean;
+  proposalRejected?: boolean | null;
+}): CouponProposalStatus | null {
+  if (!reward.proposedById) return null;
+  if (isRejectedCouponProposal(reward)) return 'REJECTED';
+  if (reward.isActive) return 'APPROVED';
+  return 'PENDING';
+}
+
+export function countPendingCouponProposals(
+  rewards: Array<{
+    proposedById?: string | null;
+    isActive: boolean;
+    proposalRejected?: boolean | null;
+  }>,
+): number {
+  return rewards.filter((reward) => isPendingCouponProposal(reward)).length;
+}
+
+export function sortChildCouponProposals<
+  T extends {
+    proposedById?: string | null;
+    isActive: boolean;
+    proposalRejected?: boolean | null;
+    createdAt: Date | string;
+  },
+>(proposals: T[]): T[] {
+  const rank: Record<CouponProposalStatus, number> = {
+    PENDING: 0,
+    APPROVED: 1,
+    REJECTED: 2,
+  };
+
+  return [...proposals].sort((left, right) => {
+    const leftStatus = couponProposalStatus(left) ?? 'REJECTED';
+    const rightStatus = couponProposalStatus(right) ?? 'REJECTED';
+    const statusDiff = rank[leftStatus] - rank[rightStatus];
+    if (statusDiff !== 0) return statusDiff;
+    return new Date(right.createdAt).getTime() - new Date(left.createdAt).getTime();
+  });
 }
 
 /** Owned unused coupons sitting in the wallet, ready to tap Use. */
@@ -166,4 +220,8 @@ export function canSeeCreatedMissionsTab(): boolean {
 
 export function canSeeCreatedCouponsTab(role: string): boolean {
   return canCreateCoupons(role);
+}
+
+export function canSeeProposeCouponsTab(role: string): boolean {
+  return role === 'CHILD';
 }

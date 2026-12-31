@@ -114,10 +114,14 @@ async function computeSyncVersion(): Promise<string> {
         proposedById: true,
         createdById: true,
         categoryId: true,
+        proposalRejected: true,
+        createdAt: true,
       },
     }),
     prisma.reward.count({ where: { isActive: true } }),
-    prisma.reward.count({ where: { isActive: false, proposedById: { not: null } } }),
+    prisma.reward.count({
+      where: { isActive: false, proposedById: { not: null }, proposalRejected: false },
+    }),
     prisma.tag.findMany({
       orderBy: { id: 'asc' },
       select: { id: true, name: true, type: true },
@@ -191,7 +195,10 @@ async function computeSyncVersion(): Promise<string> {
       amountSum: transactions._sum.amount ?? 0,
     },
     rewards: {
-      items: rewards,
+      items: rewards.map((reward) => ({
+        ...reward,
+        createdAt: toMillis(reward.createdAt),
+      })),
       active: activeRewards,
       proposed: proposedRewards,
     },
