@@ -2,8 +2,7 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { finishClawPlay, getClawCabinetState, startClawPlay } from '@/lib/claw-actions';
-import { CLAW_PLAY_COST } from '@/lib/claw/constants';
+import { finishClawPlay, getPlayableClawCabinetState, startClawPlay } from '@/lib/claw-actions';
 import { formatClawCountdown, remainingUntilReset } from '@/lib/claw/countdown';
 import type { CaughtDollResult, ClawCabinetState } from '@/lib/claw/types';
 import { GAME_STATE } from '@/components/minigame/game/config';
@@ -58,6 +57,8 @@ export default function MinigamePlayClient({
   const playIdRef = useRef<string | null>(initialPlayId);
   const resumedPlayRef = useRef<string | null>(null);
   const expiredResetKeyRef = useRef<string | null>(null);
+  const playCost = cabinet.playCost;
+  const cabinetName = locale === 'th' ? cabinet.nameTh : cabinet.nameEn;
 
   useEffect(() => {
     syncCabinet(cabinet);
@@ -75,9 +76,9 @@ export default function MinigamePlayClient({
   }, [resetSession]);
 
   const refreshCabinet = useCallback(async () => {
-    const next = await getClawCabinetState();
+    const next = await getPlayableClawCabinetState(cabinet.id);
     setCabinet(next);
-  }, []);
+  }, [cabinet.id]);
 
   useEffect(() => {
     const remaining = remainingUntilReset(cabinet.resetsAt, Date.now());
@@ -160,7 +161,7 @@ export default function MinigamePlayClient({
       return;
     }
     if (gameState !== GAME_STATE.IDLE && gameState !== GAME_STATE.MOVING) return;
-    if (pointsBalance < CLAW_PLAY_COST) {
+    if (pointsBalance < playCost) {
       setError(dict.errors.notEnoughPoints);
       return;
     }
@@ -168,7 +169,7 @@ export default function MinigamePlayClient({
     setBusy(true);
     setError('');
     try {
-      const result = await startClawPlay();
+      const result = await startClawPlay(cabinet.id);
       playIdRef.current = result.playId;
       resumedPlayRef.current = result.playId;
       setPointsBalance(result.pointsBalance);
@@ -183,9 +184,11 @@ export default function MinigamePlayClient({
   }, [
     beginRound,
     busy,
+    cabinet.id,
     dict.errors.notEnoughPoints,
     gameState,
     getErrorMessage,
+    playCost,
     pointsBalance,
     requestGrab,
     syncCabinet,
@@ -214,23 +217,23 @@ export default function MinigamePlayClient({
   const canPlay =
     !busy &&
     (gameState === GAME_STATE.IDLE || gameState === GAME_STATE.MOVING) &&
-    pointsBalance >= CLAW_PLAY_COST;
+    pointsBalance >= playCost;
   const canGrab = gameState === GAME_STATE.DROPPING;
   const actionLabel =
     gameState === GAME_STATE.DROPPING
       ? dict.minigame.grab
-      : t(dict.minigame.playCost, { cost: CLAW_PLAY_COST });
+      : t(dict.minigame.playCost, { cost: playCost });
 
   return (
     <div className="minigame-page">
       <div className="minigame-toolbar">
         <div className="minigame-toolbar-copy">
-          <Link href="/" className="btn btn-outline minigame-exit-btn" data-testid="minigame-exit">
-            {dict.minigame.exitHome}
+          <Link href="/minigame" className="btn btn-outline minigame-exit-btn" data-testid="minigame-exit">
+            {dict.minigame.backToCabinets}
           </Link>
           <div>
-            <h1>{dict.minigame.title}</h1>
-            <p className="text-muted">{dict.minigame.subtitle}</p>
+            <h1>{cabinetName}</h1>
+            <p className="text-muted">{t(dict.minigame.playSubtitle, { cost: playCost })}</p>
           </div>
         </div>
         <div className="minigame-toolbar-actions">

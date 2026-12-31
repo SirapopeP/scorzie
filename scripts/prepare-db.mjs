@@ -215,6 +215,15 @@ if (backfillResult.status !== 0) {
   process.exit(backfillResult.status ?? 1);
 }
 
+console.log('Seeding claw machine catalog...');
+const clawSeedResult = spawnSync(process.execPath, [resolve(scriptDir, 'seed-claw-catalog.mjs')], {
+  stdio: 'inherit',
+  env: process.env,
+});
+if (clawSeedResult.status !== 0) {
+  process.exit(clawSeedResult.status ?? 1);
+}
+
 console.log('Backfilling legacy redemption points...');
 const redemptionBackfillResult = spawnSync(
   process.execPath,

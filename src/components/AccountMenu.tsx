@@ -17,6 +17,7 @@ export default function AccountMenu({
   avatarConfig,
   logoutClassName,
   variant,
+  role,
 }: {
   userId: string;
   name: string;
@@ -25,6 +26,7 @@ export default function AccountMenu({
   avatarConfig: string | null;
   logoutClassName: string;
   variant: 'mobile' | 'desktop';
+  role: 'PARENT' | 'CHILD';
 }) {
   const { dict, t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -99,6 +101,11 @@ export default function AccountMenu({
           <Link href="/minigame" className="btn btn-outline account-menu-item" onClick={() => setOpen(false)}>
             {dict.nav.minigame}
           </Link>
+          {role === 'PARENT' ? (
+            <Link href="/parent/minigame" className="btn btn-outline account-menu-item" onClick={() => setOpen(false)}>
+              {dict.dashboard.minigameManageCta}
+            </Link>
+          ) : null}
           <button type="button" className="btn btn-outline account-menu-item" onClick={() => openDialog('profile')}>
             {dict.common.profile}
           </button>

@@ -24,7 +24,7 @@ The container will:
 3. Seed default mission and reward categories without overwriting existing rows
 4. Start the Next.js standalone server
 
-The compose file mounts `./data` to `/app/data` so the database survives container rebuilds.
+The compose file mounts `./data` to `/app/data` so the database and uploaded claw-machine models survive container rebuilds. Uploaded `.glb` / `.fbx` files are stored in `/app/data/models`.
 
 ## Railway
 

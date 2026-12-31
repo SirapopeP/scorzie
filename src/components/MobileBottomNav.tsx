@@ -11,7 +11,7 @@ export default function MobileBottomNav({ role }: { role: AppRole }) {
   const { dict } = useI18n();
   const items = getNavItems(role, dict);
 
-  if (pathname === '/minigame') {
+  if (pathname.startsWith('/minigame/') && pathname !== '/minigame/collection') {
     return null;
   }
 

@@ -3,23 +3,34 @@
 import { requireSession } from './auth';
 import { prisma } from './prisma';
 import { revalidateApp } from './revalidate-app';
-import { loadCabinetState } from './claw/cabinet';
+import { listOpenCabinetCards, loadCabinetState, requirePlayableCabinet } from './claw/cabinet';
 import {
   finishClawPlayForUser,
-  loadActiveClawPlayId,
+  loadActiveClawPlay,
   loadDollCollection,
   startClawPlayForUser,
 } from './claw/play';
 import type {
+  ClawCabinetCard,
   ClawCabinetState,
   DollCollectionSummary,
   FinishClawPlayResult,
   StartClawPlayResult,
 } from './claw/types';
 
-export async function getClawCabinetState(): Promise<ClawCabinetState> {
+export async function getOpenClawCabinets(): Promise<ClawCabinetCard[]> {
+  const session = await requireSession();
+  return prisma.$transaction((tx) => listOpenCabinetCards(tx, session.id));
+}
+
+export async function getClawCabinetState(cabinetId: string): Promise<ClawCabinetState> {
   await requireSession();
-  return prisma.$transaction((tx) => loadCabinetState(tx));
+  return prisma.$transaction((tx) => requirePlayableCabinet(tx, cabinetId));
+}
+
+export async function getPlayableClawCabinetState(cabinetId: string): Promise<ClawCabinetState> {
+  await requireSession();
+  return prisma.$transaction((tx) => loadCabinetState(tx, cabinetId));
 }
 
 export async function getDollCollection(): Promise<DollCollectionSummary> {
@@ -27,14 +38,22 @@ export async function getDollCollection(): Promise<DollCollectionSummary> {
   return prisma.$transaction((tx) => loadDollCollection(tx, session.id));
 }
 
-export async function getActiveClawPlayId(): Promise<string | null> {
+export async function getActiveClawPlay(): Promise<{ id: string; cabinetId: string } | null> {
   const session = await requireSession();
-  return prisma.$transaction((tx) => loadActiveClawPlayId(tx, session.id));
+  return prisma.$transaction((tx) => loadActiveClawPlay(tx, session.id));
 }
 
-export async function startClawPlay(): Promise<StartClawPlayResult> {
+export async function getActiveClawPlayId(): Promise<string | null> {
+  const play = await getActiveClawPlay();
+  return play?.id ?? null;
+}
+
+export async function startClawPlay(cabinetId: string): Promise<StartClawPlayResult> {
   const session = await requireSession();
-  const result = await prisma.$transaction((tx) => startClawPlayForUser(tx, session.id));
+  if (!cabinetId) {
+    throw new Error('Cabinet not found');
+  }
+  const result = await prisma.$transaction((tx) => startClawPlayForUser(tx, session.id, cabinetId));
   revalidateApp();
   return result;
 }

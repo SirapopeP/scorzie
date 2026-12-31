@@ -75,6 +75,7 @@ export default function AppShell({
             avatarConfig={avatarConfig}
             logoutClassName={logoutClassName}
             variant="desktop"
+            role={role}
           />
         </div>
       </header>
@@ -96,6 +97,7 @@ export default function AppShell({
             avatarConfig={avatarConfig}
             logoutClassName={logoutClassName}
             variant="mobile"
+            role={role}
           />
         </div>
       </header>
