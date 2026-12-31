@@ -1,10 +1,11 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
-import { createReward, toggleRewardActive, deleteReward, updateReward } from '@/lib/actions';
+import { createReward, toggleRewardActive, rejectCouponProposal, updateReward } from '@/lib/actions';
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import CouponProposalBoard, { type ChildCouponProposal } from '@/components/CouponProposalBoard';
 import CouponWalletBoard from '@/components/CouponWalletBoard';
 import Modal from '@/components/Modal';
 import PageTabs from '@/components/PageTabs';
@@ -14,11 +15,14 @@ import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
 import {
   canSeeCreatedCouponsTab,
+  canSeeProposeCouponsTab,
   COUPONS_TAB_STORAGE_KEY,
   countActiveCreatedCoupons,
+  countPendingCouponProposals,
   countReadyWalletCoupons,
   filterCreatedRewards,
   isPendingCouponProposal,
+  isRejectedCouponProposal,
   parseCouponsTab,
   type CouponsTab,
 } from '@/lib/list-tabs';
@@ -32,6 +36,8 @@ type Reward = {
   categoryId?: string | null;
   proposedById?: string | null;
   createdById?: string | null;
+  proposalRejected?: boolean | null;
+  createdAt?: Date | string;
   proposedBy?: { name: string } | null;
   createdBy?: { name: string } | null;
   category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
@@ -59,7 +65,8 @@ const emptyForm: RewardForm = {
   timeMinutes: 0,
 };
 
-const COUPON_TABS: CouponsTab[] = ['wallet', 'created'];
+const PARENT_COUPON_TABS: CouponsTab[] = ['wallet', 'created'];
+const CHILD_COUPON_TABS: CouponsTab[] = ['wallet', 'propose'];
 
 function categoriesForForm(categories: CategoryOption[], reward?: Reward | null) {
   if (!reward?.category) return categories;
@@ -84,6 +91,7 @@ function CouponsPageContent({
   storeRewards,
   redemptions,
   categories,
+  proposals = [],
 }: {
   role: 'PARENT' | 'CHILD';
   currentUserId: string;
@@ -92,11 +100,17 @@ function CouponsPageContent({
   storeRewards: Reward[];
   redemptions: WalletRedemption[];
   categories: CategoryOption[];
+  proposals?: ChildCouponProposal[];
 }) {
   const { dict, t, getErrorMessage } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
   const canSeeCreated = canSeeCreatedCouponsTab(role);
-  const allowedTabs = canSeeCreated ? COUPON_TABS : (['wallet'] as CouponsTab[]);
+  const canSeePropose = canSeeProposeCouponsTab(role);
+  const allowedTabs = canSeeCreated
+    ? PARENT_COUPON_TABS
+    : canSeePropose
+      ? CHILD_COUPON_TABS
+      : (['wallet'] as CouponsTab[]);
   const [tab, setTab] = usePersistedTab({
     storageKey: COUPONS_TAB_STORAGE_KEY,
     allowed: allowedTabs,
@@ -118,7 +132,10 @@ function CouponsPageContent({
     if (role !== 'PARENT') return [];
     const createdIds = new Set(createdRewards.map((reward) => reward.id));
     return rewards.filter(
-      (reward) => !createdIds.has(reward.id) && !isPendingCouponProposal(reward),
+      (reward) =>
+        !createdIds.has(reward.id) &&
+        !isPendingCouponProposal(reward) &&
+        !isRejectedCouponProposal(reward),
     );
   }, [createdRewards, rewards, role]);
   const proposedRewards = rewards.filter((reward) => isPendingCouponProposal(reward));
@@ -129,6 +146,7 @@ function CouponsPageContent({
   const selectedEditCategory =
     editCategories.find((category) => category.id === editForm.categoryId) ?? null;
   const showCreated = canSeeCreated && tab === 'created';
+  const showPropose = canSeePropose && tab === 'propose';
 
   const applyCategory = (form: RewardForm, categoryId: string, options: CategoryOption[]): RewardForm => {
     const category = options.find((item) => item.id === categoryId);
@@ -201,7 +219,7 @@ function CouponsPageContent({
     if (confirm(dict.rewards.rejectProposedConfirm)) {
       setError('');
       try {
-        await deleteReward(id);
+        await rejectCouponProposal(id);
         refreshAfterMutation();
       } catch (err) {
         setError(getErrorMessage(err));
@@ -278,6 +296,18 @@ function CouponsPageContent({
         />
       )}
 
+      {canSeePropose && (
+        <PageTabs
+          tabs={[
+            { id: 'wallet', label: dict.rewards.tabWallet, count: countReadyWalletCoupons(redemptions) },
+            { id: 'propose', label: dict.rewards.tabPropose, count: countPendingCouponProposals(proposals) },
+          ]}
+          value={tab}
+          onChange={setTab}
+          ariaLabel={dict.rewards.tabsAria}
+        />
+      )}
+
       {tab === 'wallet' && (
         <CouponWalletBoard
           pointsBalance={pointsBalance}
@@ -285,6 +315,8 @@ function CouponsPageContent({
           storeRewards={storeRewards}
         />
       )}
+
+      {showPropose && <CouponProposalBoard proposals={proposals} categories={categories} />}
 
       {showCreated && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
@@ -487,6 +519,7 @@ export default function RewardsClient(props: {
   storeRewards: Reward[];
   redemptions: WalletRedemption[];
   categories: CategoryOption[];
+  proposals?: ChildCouponProposal[];
 }) {
   return (
     <Suspense fallback={null}>

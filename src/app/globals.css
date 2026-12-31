@@ -1253,6 +1253,63 @@ p {
   font-weight: 700;
 }
 
+.section-page-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.25rem;
+}
+
+.section-page-links .section-page-link {
+  margin-bottom: 1.25rem;
+}
+
+.dashboard-split-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  gap: 2rem;
+}
+
+.coupon-proposal-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.coupon-proposal-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 1.15rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.coupon-proposal-card-main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.coupon-proposal-card-title {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.coupon-proposal-card-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.85rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.coupon-proposal-card-meta .text-muted {
+  font-weight: 500;
+}
+
 .theme-picker {
   position: relative;
 }
@@ -2930,7 +2987,8 @@ button.minigame-collection-card {
 }
 
 @media (max-width: 860px) {
-  .dashboard-hero-grid {
+  .dashboard-hero-grid,
+  .dashboard-split-grid {
     grid-template-columns: 1fr;
   }
 }

@@ -17,6 +17,7 @@ const EXPECTED_INDEXES = [
   'Redemption_rewardId_idx',
   'Mission_createdById_idx',
   'Reward_createdById_idx',
+  'Reward_proposedById_idx',
 ];
 
 function migrateDeploy(databaseUrl: string) {

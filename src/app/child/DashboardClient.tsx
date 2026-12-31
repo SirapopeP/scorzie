@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { markRedemptionUsed, proposeReward, requestRedemption, submitMission } from '@/lib/actions';
+import { markRedemptionUsed, requestRedemption, submitMission } from '@/lib/actions';
 import PendingMissionApprovals from '@/components/PendingMissionApprovals';
 import DashboardMissions, { type DashboardMissionCard } from '@/components/DashboardMissions';
 import MissionHistoryList, { type MissionHistoryItem } from '@/components/MissionHistoryList';
@@ -11,8 +11,6 @@ import BalanceHero from '@/components/BalanceHero';
 import TimePoolCard from '@/components/TimePoolCard';
 import TimeBonusBadge from '@/components/TimeBonusBadge';
 import CategoryBadge from '@/components/CategoryBadge';
-import CategorySelect from '@/components/CategorySelect';
-import type { CategoryOption } from '@/lib/category-types';
 import type { TimePoolView } from '@/lib/time-pool';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
@@ -59,7 +57,6 @@ export default function ChildDashboardClient({
   missions,
   missionHistory,
   pendingMissions,
-  rewardCategories,
   timePool,
 }: {
   pointsBalance: number;
@@ -69,7 +66,6 @@ export default function ChildDashboardClient({
   missions: MissionCard[];
   missionHistory: MissionHistory[];
   pendingMissions: PendingMission[];
-  rewardCategories: CategoryOption[];
   timePool: TimePoolView;
 }) {
   const { dict, t, getErrorMessage, formatDateTime, translateReason } = useI18n();
@@ -78,12 +74,6 @@ export default function ChildDashboardClient({
   const [usingId, setUsingId] = useState<string | null>(null);
   const [error, setError] = useState<string>('');
   const [notice, setNotice] = useState('');
-  const [proposeTitle, setProposeTitle] = useState('');
-  const [proposeCost, setProposeCost] = useState<number>(10);
-  const [proposeCategoryId, setProposeCategoryId] = useState('');
-  const [proposing, setProposing] = useState(false);
-  const selectedProposeCategory =
-    rewardCategories.find((category) => category.id === proposeCategoryId) ?? null;
   const [missionNotes, setMissionNotes] = useState<Record<string, string>>({});
   const [submittingMissionId, setSubmittingMissionId] = useState<string | null>(null);
 
@@ -114,28 +104,6 @@ export default function ChildDashboardClient({
       setError(getErrorMessage(err));
     }
     setUsingId(null);
-  };
-
-  const handlePropose = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!proposeTitle || proposeCost <= 0) return;
-    setProposing(true);
-    setError('');
-    try {
-      await proposeReward({
-        title: proposeTitle,
-        pointsCost: proposeCost,
-        categoryId: proposeCategoryId || null,
-      });
-      setProposeTitle('');
-      setProposeCost(10);
-      setProposeCategoryId('');
-      alert(dict.dashboard.rewardProposed);
-      refreshAfterMutation();
-    } catch (err) {
-      setError(getErrorMessage(err));
-    }
-    setProposing(false);
   };
 
   const handleSubmitMission = async (missionId: string) => {
@@ -187,9 +155,14 @@ export default function ChildDashboardClient({
 
       <div className="glass-panel" style={{ padding: '2rem', marginBottom: '2rem', border: '1px solid var(--secondary)' }}>
         <h2 style={{ marginBottom: '0.5rem', color: 'var(--secondary)' }}>{dict.dashboard.myCoupons}</h2>
-        <Link href="/child/rewards?tab=wallet" className="section-page-link">
-          {dict.dashboard.openCouponsPage}
-        </Link>
+        <div className="section-page-links">
+          <Link href="/child/rewards?tab=wallet" className="section-page-link">
+            {dict.dashboard.openCouponsPage}
+          </Link>
+          <Link href="/child/rewards?tab=propose" className="section-page-link">
+            {dict.dashboard.propose}
+          </Link>
+        </div>
         <p className="text-muted">{dict.dashboard.readyToUseHint}</p>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: '1rem' }}>
           {readyToUseRewards.length === 0 && <p className="text-muted">{dict.dashboard.noUnusedRewards}</p>}
@@ -242,13 +215,13 @@ export default function ChildDashboardClient({
         allHref="/child/missions?tab=mine"
       />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '2rem' }}>
+      <div className="dashboard-split-grid">
         <div>
           <h2 style={{ marginBottom: '0.5rem' }}>{dict.dashboard.rewardsStore}</h2>
           <Link href="/child/rewards?tab=wallet" className="section-page-link">
             {dict.dashboard.openCouponsPage}
           </Link>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem', marginBottom: '3rem' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '1rem' }}>
             {rewards.length === 0 && <p className="text-muted">{dict.dashboard.noRewardsYet}</p>}
             {rewards.map((reward) => (
               <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', textAlign: 'center', display: 'flex', flexDirection: 'column' }}>
@@ -270,39 +243,6 @@ export default function ChildDashboardClient({
                 </button>
               </div>
             ))}
-          </div>
-
-          <div className="glass-panel" style={{ padding: '2rem' }}>
-            <h3 style={{ marginBottom: '1rem' }}>{dict.dashboard.wantSomethingElse}</h3>
-            <p className="text-muted" style={{ marginBottom: '1.5rem' }}>{dict.dashboard.proposeHint}</p>
-            <form onSubmit={handlePropose} style={{ display: 'grid', gap: '1rem' }}>
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.rewardName}</label>
-                <input required type="text" className="input-field" value={proposeTitle} onChange={(e) => setProposeTitle(e.target.value)} placeholder={dict.dashboard.rewardNamePlaceholder} />
-              </div>
-              <CategorySelect
-                id="propose-reward-category"
-                categories={rewardCategories}
-                value={proposeCategoryId}
-                onChange={(categoryId) => {
-                  const category = rewardCategories.find((item) => item.id === categoryId);
-                  setProposeCategoryId(categoryId);
-                  if (category) setProposeCost(category.defaultPoints);
-                }}
-              />
-              <div>
-                <label style={{ display: 'block', marginBottom: '0.5rem' }}>{dict.dashboard.pointsCost}</label>
-                <input required type="number" min="1" className="input-field" value={proposeCost || ''} onChange={(e) => setProposeCost(Number(e.target.value))} />
-                {selectedProposeCategory && (
-                  <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>
-                    {t(dict.missions.defaultPointsHint, { points: selectedProposeCategory.defaultPoints })}
-                  </p>
-                )}
-              </div>
-              <button type="submit" className="btn btn-primary" disabled={proposing} style={{ justifySelf: 'start' }}>
-                {proposing ? dict.dashboard.sending : dict.dashboard.propose}
-              </button>
-            </form>
           </div>
         </div>
 

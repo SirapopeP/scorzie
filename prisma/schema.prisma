@@ -89,21 +89,24 @@ model Category {
 }
 
 model Reward {
-  id           String       @id @default(uuid())
-  title        String
-  pointsCost   Int
-  imageUrl     String?
-  timeMinutes  Int          @default(0)
-  isActive     Boolean      @default(true)
-  proposedBy   User?        @relation("RewardProposedBy", fields: [proposedById], references: [id])
-  proposedById String?
-  createdBy    User?        @relation("RewardCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  createdById  String?
-  category     Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  categoryId   String?
-  redemptions  Redemption[]
+  id               String       @id @default(uuid())
+  title            String
+  pointsCost       Int
+  imageUrl         String?
+  timeMinutes      Int          @default(0)
+  isActive         Boolean      @default(true)
+  proposedBy       User?        @relation("RewardProposedBy", fields: [proposedById], references: [id])
+  proposedById     String?
+  createdBy        User?        @relation("RewardCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdById      String?
+  category         Category?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  categoryId       String?
+  proposalRejected Boolean      @default(false)
+  createdAt        DateTime     @default(now())
+  redemptions      Redemption[]
 
   @@index([createdById])
+  @@index([proposedById])
 }
 
 model Redemption {

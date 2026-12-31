@@ -5,19 +5,24 @@ import {
   canCreateMissions,
   canSeeCreatedCouponsTab,
   canSeeCreatedMissionsTab,
+  canSeeProposeCouponsTab,
   countActiveCreatedCoupons,
   countActiveCreatedMissions,
   countActiveMyMissions,
   countPendingApprovalsForCreatedMissions,
+  countPendingCouponProposals,
   countReadyWalletCoupons,
+  couponProposalStatus,
   filterCreatedMissions,
   filterCreatedRewards,
   isActiveCreatedCoupon,
   isActiveCreatedMission,
   isActiveMyMission,
+  isPendingCouponProposal,
   isWalletCouponReady,
   resolveCouponsTab,
   resolveMissionsTab,
+  sortChildCouponProposals,
 } from './list-tabs.ts';
 
 describe('missions tab filtering and active counts', () => {
@@ -117,6 +122,57 @@ describe('coupons tab filtering and active counts', () => {
     assert.equal(countActiveCreatedCoupons(rewards), 2);
   });
 
+  it('treats rejected kid proposals as closed, not waiting for approval', () => {
+    const pending = { isActive: false, proposedById: 'child-1', proposalRejected: false };
+    const rejected = { isActive: false, proposedById: 'child-1', proposalRejected: true };
+    const approved = { isActive: true, proposedById: 'child-1', proposalRejected: false };
+
+    assert.equal(isPendingCouponProposal(pending), true);
+    assert.equal(isPendingCouponProposal(rejected), false);
+    assert.equal(couponProposalStatus(pending), 'PENDING');
+    assert.equal(couponProposalStatus(approved), 'APPROVED');
+    assert.equal(couponProposalStatus(rejected), 'REJECTED');
+    assert.equal(countPendingCouponProposals([pending, rejected, approved]), 1);
+  });
+
+  it('sorts a child proposal list with pending items first', () => {
+    const proposals = [
+      {
+        id: 'approved',
+        isActive: true,
+        proposedById: 'child-1',
+        proposalRejected: false,
+        createdAt: '2026-12-30T00:00:00.000Z',
+      },
+      {
+        id: 'rejected',
+        isActive: false,
+        proposedById: 'child-1',
+        proposalRejected: true,
+        createdAt: '2026-12-31T00:00:00.000Z',
+      },
+      {
+        id: 'pending-old',
+        isActive: false,
+        proposedById: 'child-1',
+        proposalRejected: false,
+        createdAt: '2026-12-28T00:00:00.000Z',
+      },
+      {
+        id: 'pending-new',
+        isActive: false,
+        proposedById: 'child-1',
+        proposalRejected: false,
+        createdAt: '2026-12-29T00:00:00.000Z',
+      },
+    ];
+
+    assert.deepEqual(
+      sortChildCouponProposals(proposals).map((proposal) => proposal.id),
+      ['pending-new', 'pending-old', 'approved', 'rejected'],
+    );
+  });
+
   it('shows created coupons for the current user, kid proposals they made, and unowned catalog rows for parents', () => {
     const rewards = [
       { id: 'parent-created', createdById: 'parent-1', proposedById: null },
@@ -143,5 +199,12 @@ describe('coupons tab filtering and active counts', () => {
     assert.equal(resolveCouponsTab('created', false), 'wallet');
     assert.equal(resolveCouponsTab('wallet', true), 'wallet');
     assert.equal(resolveCouponsTab('created', true), 'created');
+  });
+
+  it('lets children open the propose coupons tab and keeps it hidden from parents', () => {
+    assert.equal(canSeeProposeCouponsTab('CHILD'), true);
+    assert.equal(canSeeProposeCouponsTab('PARENT'), false);
+    assert.equal(resolveCouponsTab('propose', false), 'propose');
+    assert.equal(resolveCouponsTab('propose', true), 'wallet');
   });
 });

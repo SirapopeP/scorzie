@@ -20,6 +20,7 @@ const WRITE_ACTIONS = [
   'updateReward',
   'proposeReward',
   'deleteReward',
+  'rejectCouponProposal',
   'toggleRewardActive',
   'requestRedemption',
   'markRedemptionUsed',
