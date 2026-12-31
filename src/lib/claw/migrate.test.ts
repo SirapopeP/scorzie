@@ -8,7 +8,7 @@ import Database from 'better-sqlite3';
 import { TEDDY_COLLECTION_ID } from './constants.ts';
 import { DOLL_CATALOG } from './dolls.ts';
 
-const NEW_MIGRATION = '20261231010000_claw_multi_cabinet';
+const NEW_MIGRATION = '20261231020000_claw_multi_cabinet';
 
 function applySqlMigrations(dbPath: string, untilExclusive?: string) {
   const db = new Database(dbPath);
