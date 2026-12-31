@@ -2494,6 +2494,116 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   font-size: 1.05rem;
 }
 
+.minigame-cabinet-grid,
+.minigame-cabinet-admin-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 1rem;
+}
+
+.minigame-cabinet-card,
+.minigame-cabinet-admin-card,
+.minigame-collection-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 1rem;
+  text-align: center;
+  color: inherit;
+  text-decoration: none;
+}
+
+.minigame-cabinet-card h2,
+.minigame-cabinet-admin-card h3,
+.minigame-collection-group h2 {
+  margin: 0.2rem 0;
+}
+
+.minigame-cabinet-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.92rem;
+}
+
+.minigame-doll-preview-3d,
+.minigame-admin-preview,
+.minigame-preview-fallback,
+.minigame-preview-canvas {
+  width: 100%;
+  height: 180px;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #15202b;
+}
+
+.minigame-catch-modal .minigame-doll-preview-3d {
+  height: 220px;
+  margin-bottom: 0.85rem;
+}
+
+.minigame-collection-group {
+  margin-bottom: 1.75rem;
+}
+
+.minigame-collection-group-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: baseline;
+  margin-bottom: 0.85rem;
+  flex-wrap: wrap;
+}
+
+.minigame-manage-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.minigame-manage-section {
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.minigame-manage-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.minigame-manage-grid label,
+.minigame-replace-label,
+.minigame-checkbox {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  font-weight: 600;
+}
+
+.minigame-manage-grid input,
+.minigame-manage-grid select,
+.minigame-replace-label input {
+  min-height: 44px;
+  border-radius: 12px;
+  border: 1px solid var(--surface-border);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  padding: 0.55rem 0.75rem;
+}
+
+.minigame-checkbox {
+  flex-direction: row;
+  align-items: center;
+}
+
+button.minigame-collection-card {
+  border: 1px solid var(--surface-border);
+  cursor: pointer;
+}
+
 .app-shell:has(.minigame-page) {
   height: 100dvh;
   max-height: 100dvh;

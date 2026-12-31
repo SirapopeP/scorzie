@@ -4,7 +4,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { CLAW_PLAY_COST, CLAW_RESET_MS, CLAW_SLOT_COUNT } from './claw/constants.ts';
+import { CLAW_CABINET_ID, CLAW_PLAY_COST, CLAW_RESET_MS, CLAW_SLOT_COUNT } from './claw/constants.ts';
 import { DOLL_CATALOG } from './claw/dolls.ts';
 
 describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 }, () => {
@@ -169,11 +169,11 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
   it('auto-resets the cabinet after 3 hours even if dolls remain', async () => {
     const before = await prisma.$transaction((tx) => loadCabinetState(tx));
     const stillWaiting = new Date(new Date(before.resetsAt).getTime() - 1000);
-    const unchanged = await prisma.$transaction((tx) => loadCabinetState(tx, stillWaiting));
+    const unchanged = await prisma.$transaction((tx) => loadCabinetState(tx, CLAW_CABINET_ID, stillWaiting));
     assert.equal(unchanged.cycleId, before.cycleId);
 
     const later = new Date(new Date(before.resetsAt).getTime() + 1000);
-    const afterReset = await prisma.$transaction((tx) => loadCabinetState(tx, later));
+    const afterReset = await prisma.$transaction((tx) => loadCabinetState(tx, CLAW_CABINET_ID, later));
     assert.notEqual(afterReset.cycleId, before.cycleId);
     assert.equal(afterReset.remainingCount, CLAW_SLOT_COUNT);
     assert.equal(afterReset.slots.every((slot) => !slot.caught), true);
@@ -200,5 +200,73 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
       page: 1,
     });
     assert.equal(history.items.some((item) => item.kind === 'claw'), true);
+  });
+
+  it('charges each cabinet price and stores the amount on the play', async () => {
+    const { createCabinet } = await import('./claw/admin.ts');
+    const extra = await prisma.user.create({
+      data: { name: 'Priced', role: 'CHILD', pointsBalance: 40 },
+    });
+    const cabinet = await prisma.$transaction((tx) =>
+      createCabinet(tx, {
+        nameEn: 'Bunny Cabinet',
+        nameTh: 'ตู้กระต่าย',
+        collectionId: 'teddy-bear',
+        playCost: 15,
+        isOpen: true,
+        displayOrder: 2,
+      }),
+    );
+
+    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, extra.id, cabinet.id));
+    assert.equal(started.pointsBalance, 25);
+    const play = await prisma.clawPlay.findUnique({ where: { id: started.playId } });
+    assert.equal(play?.playCost, 15);
+    assert.equal(play?.cabinetId, cabinet.id);
+
+    const ledger = await prisma.transaction.findMany({ where: { userId: extra.id } });
+    assert.equal(ledger[0]?.amount, -15);
+
+    await prisma.$transaction((tx) => finishClawPlayForUser(tx, extra.id, started.playId, null));
+  });
+
+  it('hides closed cabinets from players and blocks plays server-side', async () => {
+    const { createCabinet, updateCabinet, listOpenCabinetCards } = await Promise.all([
+      import('./claw/admin.ts'),
+      import('./claw/cabinet.ts'),
+    ]).then(([admin, cabinet]) => ({ ...admin, ...cabinet }));
+
+    const closed = await prisma.$transaction((tx) =>
+      createCabinet(tx, {
+        nameEn: 'Closed Cabinet',
+        nameTh: 'ตู้ปิด',
+        collectionId: 'teddy-bear',
+        playCost: 10,
+        isOpen: false,
+      }),
+    );
+
+    const cards = await prisma.$transaction((tx) => listOpenCabinetCards(tx, childId));
+    assert.equal(cards.some((card) => card.id === closed.id), false);
+
+    const player = await prisma.user.create({
+      data: { name: 'ClosedPlay', role: 'CHILD', pointsBalance: 30 },
+    });
+    await assert.rejects(
+      () => prisma.$transaction((tx) => startClawPlayForUser(tx, player.id, closed.id)),
+      /Cabinet is closed/,
+    );
+
+    await prisma.$transaction((tx) =>
+      updateCabinet(tx, closed.id, {
+        nameEn: 'Closed Cabinet',
+        nameTh: 'ตู้ปิด',
+        collectionId: 'teddy-bear',
+        playCost: 10,
+        isOpen: true,
+      }),
+    );
+    const opened = await prisma.$transaction((tx) => listOpenCabinetCards(tx, childId));
+    assert.equal(opened.some((card) => card.id === closed.id), true);
   });
 });

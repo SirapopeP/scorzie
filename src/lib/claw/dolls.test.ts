@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
-import { DOLL_CATALOG, rollDollId, totalSpawnWeight } from './dolls.ts';
+import {
+  DOLL_CATALOG,
+  generateCollectionVariants,
+  rollDollId,
+  totalSpawnWeight,
+} from './dolls.ts';
 
 describe('doll catalog', () => {
   it('includes common, rare, and super rare variants with bilingual names', () => {
@@ -21,5 +26,20 @@ describe('doll catalog', () => {
     }
     assert.equal(seen.size > 1, true);
     assert.equal(totalSpawnWeight() > 0, true);
+  });
+
+  it('keeps teddy variant ids and namespaces new collection variants', () => {
+    const teddy = generateCollectionVariants('teddy-bear', { keepLegacyIds: true });
+    assert.deepEqual(
+      teddy.map((doll) => doll.id),
+      DOLL_CATALOG.map((doll) => doll.id),
+    );
+
+    const generated = generateCollectionVariants('bunny-1');
+    assert.equal(generated.length, DOLL_CATALOG.length);
+    assert.equal(generated.every((doll) => doll.id.startsWith('bunny-1__')), true);
+    assert.equal(generated.filter((doll) => doll.rarity === 'COMMON').length, 5);
+    assert.equal(generated.filter((doll) => doll.rarity === 'RARE').length, 3);
+    assert.equal(generated.filter((doll) => doll.rarity === 'SUPER_RARE').length, 2);
   });
 });

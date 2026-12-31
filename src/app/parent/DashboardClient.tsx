@@ -225,9 +225,14 @@ export default function DashboardClient({
           <h2>{dict.dashboard.minigameCardTitle}</h2>
           <p className="text-muted">{dict.dashboard.minigameCardBody}</p>
         </div>
-        <Link href="/minigame" className="btn btn-primary">
-          {dict.dashboard.minigameCardCta}
-        </Link>
+        <div className="minigame-toolbar-actions">
+          <Link href="/minigame" className="btn btn-primary">
+            {dict.dashboard.minigameCardCta}
+          </Link>
+          <Link href="/parent/minigame" className="btn btn-outline">
+            {dict.dashboard.minigameManageCta}
+          </Link>
+        </div>
       </div>
 
       {tab === 'mine' && (

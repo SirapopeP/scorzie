@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { TOY_LAYOUT } from '@/lib/claw/constants';
-import { getDollById, type DollDefinition } from '@/lib/claw/dolls';
-import type { ClawCabinetState } from '@/lib/claw/types';
+import type { DollDefinition } from '@/lib/claw/dolls';
+import type { ClawCabinetState, ClawCollectionModel } from '@/lib/claw/types';
 import { getClawPose } from './clawPose';
 import { GAME_STATE, type GameState } from './config';
 
@@ -18,6 +18,7 @@ type ClawGameStore = {
   clawPosition: { x: number; z: number };
   clawDirection: { x: number; z: number };
   toys: SceneToy[];
+  collection: ClawCollectionModel | null;
   caughtSlotIndex: number | null;
   roundActive: boolean;
   setGameState: (gameState: GameState) => void;
@@ -35,16 +36,17 @@ function toysFromCabinet(cabinet: ClawCabinetState): SceneToy[] {
   return cabinet.slots
     .filter((slot) => !slot.caught)
     .flatMap((slot) => {
-      const doll = getDollById(slot.dollId);
       const layout = TOY_LAYOUT[slot.slotIndex];
-      if (!doll || !layout) return [];
+      if (!slot.doll || !layout) return [];
       return [
         {
           id: slot.slotIndex,
           dollId: slot.dollId,
           position: [layout[0], layout[1], layout[2]],
-          rotation: [-Math.PI / 2, 0, 0] as [number, number, number],
-          doll,
+          rotation: (cabinet.collection.builtin || cabinet.collection.modelExt === 'fbx'
+            ? [-Math.PI / 2, 0, 0]
+            : [0, 0, 0]) as [number, number, number],
+          doll: slot.doll,
         },
       ];
     });
@@ -60,6 +62,7 @@ function createClawStore() {
   clawPosition: { x: 0, z: 0 },
   clawDirection: { x: 0, z: 0 },
   toys: [],
+  collection: null,
   caughtSlotIndex: null,
   roundActive: false,
 
@@ -94,7 +97,7 @@ function createClawStore() {
   syncCabinet: (cabinet) =>
     set((state) => {
       if (state.roundActive) return state;
-      return { toys: toysFromCabinet(cabinet) };
+      return { toys: toysFromCabinet(cabinet), collection: cabinet.collection };
     }),
 
   beginRound: () =>
@@ -135,6 +138,7 @@ function createClawStore() {
       gameState: GAME_STATE.IDLE,
       clawDirection: { x: 0, z: 0 },
       toys: [],
+      collection: null,
       caughtSlotIndex: null,
       roundActive: false,
     }),

@@ -19,7 +19,6 @@ import {
   type HistorySort,
   type OverviewFilters,
 } from './overview-shared';
-import { CLAW_PLAY_COST } from './claw/constants';
 
 type DailyMissionRow = {
   id: string;
@@ -59,6 +58,7 @@ type HistoryClawRow = {
   userId: string;
   startedAt: Date;
   caughtDollId: string | null;
+  playCost: number;
   user: { id: string; name: string };
 };
 
@@ -259,6 +259,7 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
           id: true,
           userId: true,
           startedAt: true,
+          playCost: true,
         },
       }),
     ]);
@@ -327,7 +328,7 @@ export async function loadFamilyOverview(monthKey: string): Promise<FamilyOvervi
     const dateKey = getLocalDateKey(play.startedAt);
     const summary = dayMap.get(dateKey)?.get(play.userId);
     if (!summary) continue;
-    summary.pointsSpent += CLAW_PLAY_COST;
+    summary.pointsSpent += play.playCost;
   }
 
   for (const dateKey of dateKeys) {
@@ -509,7 +510,7 @@ function mapClawHistoryItem(item: HistoryClawRow): FamilyClawHistoryItem {
     kind: 'claw',
     id: item.id,
     timestamp: item.startedAt,
-    pointsCost: CLAW_PLAY_COST,
+    pointsCost: item.playCost,
     caught: Boolean(item.caughtDollId),
     dollId: item.caughtDollId,
     user: item.user,

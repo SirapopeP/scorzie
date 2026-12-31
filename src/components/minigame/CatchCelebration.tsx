@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { CaughtDollResult } from '@/lib/claw/types';
+import LazyDollPreview from '@/components/minigame/preview/LazyDollPreview';
 import { useI18n } from '@/components/I18nProvider';
 
 export default function CatchCelebration({
@@ -25,7 +26,7 @@ export default function CatchCelebration({
   return (
     <div className="minigame-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="catch-title">
       <div className="glass-panel minigame-catch-modal">
-        <div className="minigame-doll-preview" style={{ background: caught.color }} />
+        <LazyDollPreview collection={caught.collection} doll={caught.doll} interactive />
         {caught.isNew ? <span className="minigame-new-badge">{dict.minigame.newBadge}</span> : null}
         <h2 id="catch-title">{dict.minigame.caughtTitle}</h2>
         <p className="minigame-catch-name">{name}</p>
