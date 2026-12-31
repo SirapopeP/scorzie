@@ -8,6 +8,7 @@ import Database from 'better-sqlite3';
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 
 const INIT_MIGRATION = '20261226000000_init';
+const REWARD_PROPOSAL_MIGRATION = '20261231010000_reward_proposal_status';
 
 function sqlitePathFromUrl(connectionString) {
   return connectionString.replace(/^file:/, '');
@@ -55,6 +56,125 @@ function hashLegacyPins(dbPath) {
   db.close();
 }
 
+function listSqliteNames(db, type) {
+  return db
+    .prepare('SELECT name FROM sqlite_master WHERE type = ?')
+    .all(type)
+    .map((row) => row.name);
+}
+
+function rewardColumnNames(db) {
+  return db
+    .prepare('PRAGMA table_info("Reward")')
+    .all()
+    .map((row) => row.name);
+}
+
+function recoverFailedRewardProposalMigration(dbPath) {
+  if (!existsSync(dbPath)) {
+    console.log(
+      'Reward proposal migration recovery: database file does not exist yet; skipping.',
+    );
+    return;
+  }
+
+  const db = new Database(dbPath);
+  const tables = listSqliteNames(db, 'table');
+
+  if (!tables.includes('_prisma_migrations')) {
+    db.close();
+    console.log(
+      'Reward proposal migration recovery: _prisma_migrations is missing; skipping.',
+    );
+    return;
+  }
+
+  const failed = db
+    .prepare(
+      `SELECT id FROM "_prisma_migrations"
+       WHERE migration_name = ?
+         AND finished_at IS NULL
+         AND rolled_back_at IS NULL`,
+    )
+    .get(REWARD_PROPOSAL_MIGRATION);
+
+  if (!failed) {
+    db.close();
+    console.log(
+      `Reward proposal migration recovery: no failed ${REWARD_PROPOSAL_MIGRATION} record; skipping.`,
+    );
+    return;
+  }
+
+  console.log(
+    `Reward proposal migration recovery: found failed ${REWARD_PROPOSAL_MIGRATION}; undoing partial SQLite changes.`,
+  );
+
+  const rewardExists = tables.includes('Reward');
+  const newRewardExists = tables.includes('new_Reward');
+
+  db.exec('PRAGMA foreign_keys=OFF');
+
+  if (!rewardExists && newRewardExists) {
+    db.exec('ALTER TABLE "new_Reward" RENAME TO "Reward"');
+    console.log(
+      'Reward proposal migration recovery: restored Reward from leftover new_Reward so existing rows are kept.',
+    );
+  } else if (newRewardExists) {
+    db.exec('DROP TABLE "new_Reward"');
+    console.log('Reward proposal migration recovery: dropped leftover new_Reward table.');
+  } else {
+    console.log('Reward proposal migration recovery: no leftover new_Reward table.');
+  }
+
+  const tablesAfterRestore = listSqliteNames(db, 'table');
+  if (!tablesAfterRestore.includes('Reward')) {
+    db.close();
+    console.error(
+      'Reward proposal migration recovery: Reward table is missing; aborting to protect data.',
+    );
+    process.exit(1);
+  }
+
+  const indexes = listSqliteNames(db, 'index');
+  if (indexes.includes('Reward_proposedById_idx')) {
+    db.exec('DROP INDEX "Reward_proposedById_idx"');
+    console.log('Reward proposal migration recovery: dropped index Reward_proposedById_idx.');
+  } else {
+    console.log(
+      'Reward proposal migration recovery: index Reward_proposedById_idx is already absent.',
+    );
+  }
+
+  const columns = rewardColumnNames(db);
+  if (columns.includes('createdAt')) {
+    db.exec('ALTER TABLE "Reward" DROP COLUMN "createdAt"');
+    console.log('Reward proposal migration recovery: dropped column Reward.createdAt.');
+  } else {
+    console.log('Reward proposal migration recovery: column Reward.createdAt is already absent.');
+  }
+
+  const columnsAfterCreatedAt = rewardColumnNames(db);
+  if (columnsAfterCreatedAt.includes('proposalRejected')) {
+    db.exec('ALTER TABLE "Reward" DROP COLUMN "proposalRejected"');
+    console.log('Reward proposal migration recovery: dropped column Reward.proposalRejected.');
+  } else {
+    console.log(
+      'Reward proposal migration recovery: column Reward.proposalRejected is already absent.',
+    );
+  }
+
+  const remainingRows = db.prepare('SELECT COUNT(*) AS count FROM "Reward"').get().count;
+  db.exec('PRAGMA foreign_keys=ON');
+  db.close();
+
+  console.log(
+    `Reward proposal migration recovery: Reward still has ${remainingRows} row(s). Marking ${REWARD_PROPOSAL_MIGRATION} as rolled back.`,
+  );
+  runPrisma(['migrate', 'resolve', '--rolled-back', REWARD_PROPOSAL_MIGRATION]);
+  console.log('Reward proposal migration recovery complete.');
+}
+
 const databaseUrl = process.env.DATABASE_URL || 'file:./dev.db';
 const dbPath = resolve(sqlitePathFromUrl(databaseUrl));
 mkdirSync(dirname(dbPath), { recursive: true });
@@ -73,6 +193,7 @@ if (existsSync(dbPath)) {
   }
 }
 
+recoverFailedRewardProposalMigration(dbPath);
 runPrisma(['migrate', 'deploy']);
 hashLegacyPins(dbPath);
 
