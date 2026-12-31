@@ -141,8 +141,12 @@ describe('daily time pool sqlite migration and coupon credit', { concurrency: 1 
   const tempDir = mkdtempSync(join(tmpdir(), 'scorzie-time-pool-'));
   const dbPath = join(tempDir, 'test.db');
   const databaseUrl = `file:${dbPath}`;
-  const migrationDir = join(process.cwd(), 'prisma/migrations/20261228120000_daily_time_pool');
+  const migrationsRoot = join(process.cwd(), 'prisma/migrations');
+  const migrationDir = join(migrationsRoot, '20261228120000_daily_time_pool');
   const parkedMigrationDir = join(tempDir, 'parked_daily_time_pool');
+  const laterMigrationNames = readdirSync(migrationsRoot)
+    .filter((entry) => entry !== 'migration_lock.toml' && entry > '20261228120000_daily_time_pool')
+    .sort();
 
   let prisma: typeof import('./prisma.ts').prisma;
   let loadTimePoolView: typeof import('./time-pool-store.ts').loadTimePoolView;
@@ -153,16 +157,29 @@ describe('daily time pool sqlite migration and coupon credit', { concurrency: 1 
     if (readdirSafe(parkedMigrationDir) && !readdirSafe(migrationDir)) {
       renameSync(parkedMigrationDir, migrationDir);
     }
+    for (const name of laterMigrationNames) {
+      const parked = join(tempDir, `parked_${name}`);
+      const current = join(migrationsRoot, name);
+      if (readdirSafe(parked) && !readdirSafe(current)) {
+        renameSync(parked, current);
+      }
+    }
     rmSync(tempDir, { recursive: true, force: true });
   });
 
   before(async () => {
     process.env.DATABASE_URL = databaseUrl;
     renameSync(migrationDir, parkedMigrationDir);
+    for (const name of laterMigrationNames) {
+      renameSync(join(migrationsRoot, name), join(tempDir, `parked_${name}`));
+    }
     try {
       migrateDeploy(databaseUrl);
     } finally {
       renameSync(parkedMigrationDir, migrationDir);
+      for (const name of laterMigrationNames) {
+        renameSync(join(tempDir, `parked_${name}`), join(migrationsRoot, name));
+      }
     }
 
     const legacy = new Database(dbPath);

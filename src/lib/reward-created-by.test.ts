@@ -11,7 +11,7 @@ function applySqlMigrations(db: Database.Database, includeNew: boolean) {
   const migrationsRoot = join(process.cwd(), 'prisma/migrations');
   const folders = readdirSync(migrationsRoot)
     .filter((entry) => entry !== 'migration_lock.toml')
-    .filter((entry) => includeNew || entry !== NEW_MIGRATION)
+    .filter((entry) => includeNew || entry < NEW_MIGRATION)
     .sort();
 
   for (const folder of folders) {
