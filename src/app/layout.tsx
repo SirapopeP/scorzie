@@ -5,13 +5,16 @@ import { Suspense } from "react";
 import { getSession } from "@/lib/auth";
 import { getDictionary, getServerLocale } from "@/lib/i18n/server";
 import { APPLE_SPLASH_SCREENS } from "@/lib/splash-screens";
+import { SCENE_BOOTSTRAP_SCRIPT } from "@/lib/scene";
 import { THEME_BOOTSTRAP_SCRIPT } from "@/lib/theme-script";
 import { resolveViewport } from "@/lib/viewport";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { I18nProvider } from "@/components/I18nProvider";
 import RouteLoadingOverlay from "@/components/RouteLoadingOverlay";
 import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
+import SceneBackground from "@/components/scene/SceneBackground";
 import "./globals.css";
+import "./scene.css";
 
 const CRITICAL_BACKGROUND_CSS = `
 html { background: #F3F8FC; }
@@ -76,11 +79,14 @@ export default async function RootLayout({
   const locale = await getServerLocale();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning data-has-scene="true" data-scene="home">
       <body>
         <style dangerouslySetInnerHTML={{ __html: CRITICAL_BACKGROUND_CSS }} />
         <Script id="kidrewards-theme-bootstrap" strategy="beforeInteractive">
           {THEME_BOOTSTRAP_SCRIPT}
+        </Script>
+        <Script id="kidrewards-scene-bootstrap" strategy="beforeInteractive">
+          {SCENE_BOOTSTRAP_SCRIPT}
         </Script>
         <I18nProvider initialLocale={locale} userId={session?.id ?? null}>
           <ThemeProvider
@@ -88,6 +94,7 @@ export default async function RootLayout({
             initialTheme={session?.theme}
             initialColorMode={session?.colorMode}
           >
+            <SceneBackground />
             {children}
             <Suspense fallback={null}>
               <RouteLoadingOverlay />
