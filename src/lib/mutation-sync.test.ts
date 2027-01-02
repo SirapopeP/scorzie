@@ -7,6 +7,7 @@ const ACTIONS_PATH = join(process.cwd(), 'src/lib/actions.ts');
 const CLAW_ACTIONS_PATH = join(process.cwd(), 'src/lib/claw-actions.ts');
 const CLAW_ADMIN_ACTIONS_PATH = join(process.cwd(), 'src/lib/claw-admin-actions.ts');
 const TIME_POOL_ACTIONS_PATH = join(process.cwd(), 'src/lib/time-pool-actions.ts');
+const DOLL_TRADE_ACTIONS_PATH = join(process.cwd(), 'src/lib/doll-trade-actions.ts');
 const REVALIDATE_PATH = join(process.cwd(), 'src/lib/revalidate-app.ts');
 const WRITE_ACTIONS = [
   'updateThemePreference',
@@ -47,6 +48,7 @@ describe('mutation sync invalidation', () => {
   const clawSource = readFileSync(CLAW_ACTIONS_PATH, 'utf8');
   const clawAdminSource = readFileSync(CLAW_ADMIN_ACTIONS_PATH, 'utf8');
   const timePoolSource = readFileSync(TIME_POOL_ACTIONS_PATH, 'utf8');
+  const dollTradeSource = readFileSync(DOLL_TRADE_ACTIONS_PATH, 'utf8');
   const revalidateSource = readFileSync(REVALIDATE_PATH, 'utf8');
 
   it('refreshes the current route and invalidates the sync cache after writes', () => {
@@ -79,6 +81,13 @@ describe('mutation sync invalidation', () => {
       'archiveClawCabinet',
     ] as const) {
       const body = extractFunctionBody(clawAdminSource, action);
+      assert.match(body, /revalidateApp\(\);/, `${action} must refresh live data after writing`);
+    }
+  });
+
+  it('calls revalidateApp from doll trade mutations', () => {
+    for (const action of ['createDollTrade', 'acceptDollTrade', 'rejectDollTrade', 'cancelDollTrade'] as const) {
+      const body = extractFunctionBody(dollTradeSource, action);
       assert.match(body, /revalidateApp\(\);/, `${action} must refresh live data after writing`);
     }
   });

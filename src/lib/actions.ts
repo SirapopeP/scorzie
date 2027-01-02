@@ -86,7 +86,30 @@ export async function getUsers() {
 }
 
 export async function getFamilyMembers() {
-  return getUsers();
+  const session = await requireSession();
+  const includePin = session.role === 'PARENT';
+  const users = await prisma.user.findMany({
+    orderBy: { name: 'asc' },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      pointsBalance: true,
+      pin: includePin,
+      bio: true,
+      avatarConfig: true,
+    },
+  });
+
+  return users.map((user) => ({
+    id: user.id,
+    name: user.name,
+    role: user.role,
+    pointsBalance: user.pointsBalance,
+    hasPin: includePin ? Boolean(user.pin) : false,
+    bio: user.bio,
+    avatarConfig: user.avatarConfig,
+  }));
 }
 
 export async function getAssignableFamilyMembers() {

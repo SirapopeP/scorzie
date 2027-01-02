@@ -25,6 +25,12 @@ const COPY = {
     couponUsedTitle: 'Coupon used',
     couponUsedBody: '{name} used “{reward}”',
     couponUsedTimeBody: '{name} used “{reward}” (+{minutes} min play time)',
+    tradeRequestedTitle: 'Doll trade request',
+    tradeRequestedBody: '{name} wants to trade for a doll',
+    tradeAcceptedTitle: 'Trade accepted',
+    tradeAcceptedBody: '{name} accepted your doll trade',
+    tradeRejectedTitle: 'Trade declined',
+    tradeRejectedBody: '{name} declined your doll trade',
   },
   th: {
     missionSubmittedTitle: 'มีภารกิจรออนุมัติ',
@@ -37,6 +43,12 @@ const COPY = {
     couponUsedTitle: 'มีการใช้คูปอง',
     couponUsedBody: '{name} ใช้คูปอง “{reward}”',
     couponUsedTimeBody: '{name} ใช้คูปอง “{reward}” (+{minutes} นาทีในคลังเวลา)',
+    tradeRequestedTitle: 'มีคำขอแลกตุ๊กตา',
+    tradeRequestedBody: '{name} ขอแลกตุ๊กตา',
+    tradeAcceptedTitle: 'แลกตุ๊กตาสำเร็จ',
+    tradeAcceptedBody: '{name} ตอบรับคำขอแลกตุ๊กตาแล้ว',
+    tradeRejectedTitle: 'คำขอแลกถูกปฏิเสธ',
+    tradeRejectedBody: '{name} ปฏิเสธคำขอแลกตุ๊กตา',
   },
 } as const;
 
@@ -96,6 +108,36 @@ export function buildRewardRedeemedPayload(
       minutes: input.timeMinutes,
     }),
     '/parent',
+  );
+}
+
+export function familyProfilePath(userId: string): string {
+  return `/family/${userId}`;
+}
+
+export function buildDollTradeRequestedPayload(
+  locale: Locale | string,
+  input: { fromName: string; recipientId: string },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  return payload(
+    copy.tradeRequestedTitle,
+    interpolate(copy.tradeRequestedBody, { name: input.fromName }),
+    familyProfilePath(input.recipientId),
+  );
+}
+
+export function buildDollTradeResolvedPayload(
+  locale: Locale | string,
+  input: { actorName: string; accepted: boolean; recipientId: string },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  return payload(
+    input.accepted ? copy.tradeAcceptedTitle : copy.tradeRejectedTitle,
+    interpolate(input.accepted ? copy.tradeAcceptedBody : copy.tradeRejectedBody, {
+      name: input.actorName,
+    }),
+    familyProfilePath(input.recipientId),
   );
 }
 

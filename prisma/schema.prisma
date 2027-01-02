@@ -34,6 +34,8 @@ model User {
   cabinetLocks        ClawCabinetLock[]
   timePool            TimePool?
   pushSubscriptions   PushSubscription[]
+  dollTradesSent      DollTrade[] @relation("DollTradeFrom")
+  dollTradesReceived  DollTrade[] @relation("DollTradeTo")
 }
 
 model PushSubscription {
@@ -302,8 +304,33 @@ model DollCatch {
   playId   String   @unique
   caughtAt DateTime @default(now())
 
+  offeredInTrades   DollTrade[] @relation("DollTradeOfferedCatch")
+  requestedInTrades DollTrade[] @relation("DollTradeRequestedCatch")
+
   @@index([userId, dollId])
   @@index([userId, caughtAt])
+}
+
+model DollTrade {
+  id               String    @id @default(uuid())
+  fromUser         User      @relation("DollTradeFrom", fields: [fromUserId], references: [id])
+  fromUserId       String
+  toUser           User      @relation("DollTradeTo", fields: [toUserId], references: [id])
+  toUserId         String
+  offeredCatch     DollCatch @relation("DollTradeOfferedCatch", fields: [offeredCatchId], references: [id])
+  offeredCatchId   String
+  requestedCatch   DollCatch? @relation("DollTradeRequestedCatch", fields: [requestedCatchId], references: [id])
+  requestedCatchId String?
+  offeredDollId    String
+  requestedDollId  String?
+  status           String    @default("PENDING") // PENDING | ACCEPTED | REJECTED | CANCELLED
+  createdAt        DateTime  @default(now())
+  resolvedAt       DateTime?
+
+  @@index([toUserId, status])
+  @@index([fromUserId, status])
+  @@index([offeredCatchId, status])
+  @@index([requestedCatchId, status])
 }
 
 model TimePool {

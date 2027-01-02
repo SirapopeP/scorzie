@@ -107,6 +107,13 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Cabinet lock lost': 'cabinetLockLost',
   'Cabinet color must be a hex color like #ff8fa3': 'invalidCabinetColor',
   'Accent color must be a hex color like #ffd166': 'invalidAccentColor',
+  'You cannot trade with yourself': 'cannotTradeSelf',
+  'That doll is no longer available': 'dollNoLongerAvailable',
+  'That doll is already in a pending trade': 'dollAlreadyInTrade',
+  'Pick a doll to receive in return': 'pickDollInReturn',
+  'Trade request not found': 'tradeNotFound',
+  'This trade is already resolved': 'tradeAlreadyResolved',
+  'You do not own that doll': 'youDoNotOwnDoll',
 };
 
 export function translateError(message: string, dictionary: Dictionary): string {

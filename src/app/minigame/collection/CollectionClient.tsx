@@ -3,10 +3,20 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import type { DollCollectionEntry, DollCollectionSummary } from '@/lib/claw/types';
+import type { DollTradeView } from '@/lib/doll-trade';
 import LazyDollPreview from '@/components/minigame/preview/LazyDollPreview';
+import DollTradeBoard from '@/components/DollTradeBoard';
 import { useI18n } from '@/components/I18nProvider';
 
-export default function CollectionClient({ collection }: { collection: DollCollectionSummary }) {
+export default function CollectionClient({
+  collection,
+  trades,
+  currentUserId,
+}: {
+  collection: DollCollectionSummary;
+  trades: DollTradeView[];
+  currentUserId: string;
+}) {
   const { dict, t, locale, formatDateTime } = useI18n();
   const [selected, setSelected] = useState<DollCollectionEntry | null>(null);
   const selectedGroup = selected
@@ -24,6 +34,8 @@ export default function CollectionClient({ collection }: { collection: DollColle
           {dict.minigame.backToCabinets}
         </Link>
       </div>
+
+      <DollTradeBoard trades={trades} currentUserId={currentUserId} />
 
       <div className="minigame-collection-summary">
         <div className="glass-panel">

@@ -8,6 +8,7 @@ import {
   buildMissionApprovedPayload,
   buildMissionSubmittedPayload,
   buildRewardRedeemedPayload,
+  buildDollTradeRequestedPayload,
 } from './payloads.ts';
 
 describe('push payload building', () => {
@@ -50,5 +51,15 @@ describe('push payload building', () => {
     });
     assert.equal(payload.body, 'Mali used “Ice cream”');
     assert.equal(payload.url, '/parent');
+  });
+
+  it('sends a Thai doll trade request to the recipient profile', () => {
+    const payload = buildDollTradeRequestedPayload('th', {
+      fromName: 'มะลิ',
+      recipientId: 'child-2',
+    });
+    assert.equal(payload.title, 'มีคำขอแลกตุ๊กตา');
+    assert.match(payload.body, /มะลิ/);
+    assert.equal(payload.url, '/family/child-2');
   });
 });

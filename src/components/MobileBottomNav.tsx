@@ -6,9 +6,15 @@ import NavIcon from '@/components/NavIcons';
 import { getNavItems, isNavItemActive, type AppRole } from '@/lib/nav';
 import { useI18n } from '@/components/I18nProvider';
 
-export default function MobileBottomNav({ role }: { role: AppRole }) {
+export default function MobileBottomNav({
+  role,
+  pendingTradeCount = 0,
+}: {
+  role: AppRole;
+  pendingTradeCount?: number;
+}) {
   const pathname = usePathname();
-  const { dict } = useI18n();
+  const { dict, t } = useI18n();
   const items = getNavItems(role, dict);
 
   if (pathname.startsWith('/minigame/') && pathname !== '/minigame/collection') {
@@ -26,7 +32,17 @@ export default function MobileBottomNav({ role }: { role: AppRole }) {
             className={`app-bottom-nav-item${active ? ' is-active' : ''}`}
             aria-current={active ? 'page' : undefined}
           >
-            <NavIcon name={item.icon} />
+            <span className="app-bottom-nav-icon">
+              <NavIcon name={item.icon} />
+              {item.href === '/family' && pendingTradeCount > 0 ? (
+                <span
+                  className="nav-trade-badge"
+                  aria-label={t(dict.family.pendingTradeBadge, { count: pendingTradeCount })}
+                >
+                  {pendingTradeCount}
+                </span>
+              ) : null}
+            </span>
             <span>{item.shortLabel}</span>
           </Link>
         );
