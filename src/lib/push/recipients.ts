@@ -37,6 +37,29 @@ export function selectChildRewardRecipientIds(
   return selectParentRecipientIds(members, actorId);
 }
 
+export function selectCouponAudienceRecipientIds(
+  members: FamilyMemberRef[],
+  audience: {
+    audience?: string | null;
+    audienceMemberIds?: string[];
+  },
+  actorId: string,
+): string[] {
+  const kind = audience.audience ?? 'EVERYONE';
+  return members
+    .filter((member) => {
+      if (member.id === actorId) return false;
+      if (kind === 'EVERYONE') return true;
+      if (kind === 'ALL_CHILDREN') return member.role === 'CHILD';
+      if (kind === 'ALL_PARENTS') return member.role === 'PARENT';
+      if (kind === 'SPECIFIC') {
+        return (audience.audienceMemberIds ?? []).includes(member.id);
+      }
+      return false;
+    })
+    .map((member) => member.id);
+}
+
 export function selectCouponUsedRecipientIds(
   members: FamilyMemberRef[],
   actorId: string,

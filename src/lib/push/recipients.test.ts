@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import {
   selectChildRewardRecipientIds,
+  selectCouponAudienceRecipientIds,
   selectCouponUsedRecipientIds,
   selectMissionApprovedRecipientIds,
   selectMissionSubmittedRecipientIds,
@@ -40,5 +41,24 @@ describe('push recipient selection', () => {
 
   it('notifies every parent when a child uses their own coupon', () => {
     assert.deepEqual(selectCouponUsedRecipientIds(family, 'child-1', 'CHILD'), ['parent-1', 'parent-2']);
+  });
+
+  it('notifies only the coupon audience, excluding the actor', () => {
+    assert.deepEqual(
+      selectCouponAudienceRecipientIds(family, { audience: 'ALL_CHILDREN' }, 'parent-1'),
+      ['child-1', 'child-2'],
+    );
+    assert.deepEqual(
+      selectCouponAudienceRecipientIds(family, { audience: 'ALL_PARENTS' }, 'parent-1'),
+      ['parent-2'],
+    );
+    assert.deepEqual(
+      selectCouponAudienceRecipientIds(
+        family,
+        { audience: 'SPECIFIC', audienceMemberIds: ['child-2', 'parent-1'] },
+        'parent-1',
+      ),
+      ['child-2'],
+    );
   });
 });

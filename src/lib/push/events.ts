@@ -1,5 +1,6 @@
 import { prisma } from '../prisma';
 import {
+  buildCouponAvailablePayload,
   buildCouponUsedPayload,
   buildDollTradeRequestedPayload,
   buildDollTradeResolvedPayload,
@@ -8,6 +9,7 @@ import {
   buildRewardRedeemedPayload,
 } from './payloads';
 import {
+  selectCouponAudienceRecipientIds,
   selectCouponUsedRecipientIds,
   selectChildRewardRecipientIds,
   selectMissionApprovedRecipientIds,
@@ -84,6 +86,45 @@ export async function notifyChildCouponUsed(input: {
       rewardTitle: input.rewardTitle,
       timeMinutes: input.timeMinutes,
     }),
+  );
+}
+
+export async function notifyCouponAvailable(input: {
+  actorId: string;
+  rewardId: string;
+  rewardTitle: string;
+}): Promise<void> {
+  const reward = await prisma.reward.findUnique({
+    where: { id: input.rewardId },
+    select: {
+      isActive: true,
+      audience: true,
+      audienceMembers: { select: { userId: true } },
+    },
+  });
+  if (!reward?.isActive) return;
+
+  const members = await loadFamilyMembers();
+  const recipientIds = selectCouponAudienceRecipientIds(
+    members,
+    {
+      audience: reward.audience,
+      audienceMemberIds: reward.audienceMembers.map((member) => member.userId),
+    },
+    input.actorId,
+  );
+  if (recipientIds.length === 0) return;
+
+  const recipients = members.filter((member) => recipientIds.includes(member.id));
+  await Promise.all(
+    recipients.map((recipient) =>
+      sendPushToUsers([recipient.id], (locale) =>
+        buildCouponAvailablePayload(locale, {
+          rewardTitle: input.rewardTitle,
+          recipientRole: recipient.role,
+        }),
+      ),
+    ),
   );
 }
 

@@ -31,6 +31,8 @@ const COPY = {
     tradeAcceptedBody: '{name} accepted your doll trade',
     tradeRejectedTitle: 'Trade declined',
     tradeRejectedBody: '{name} declined your doll trade',
+    couponAvailableTitle: 'New coupon in the shop',
+    couponAvailableBody: '“{reward}” is ready to redeem',
   },
   th: {
     missionSubmittedTitle: 'มีภารกิจรออนุมัติ',
@@ -49,6 +51,8 @@ const COPY = {
     tradeAcceptedBody: '{name} ตอบรับคำขอแลกตุ๊กตาแล้ว',
     tradeRejectedTitle: 'คำขอแลกถูกปฏิเสธ',
     tradeRejectedBody: '{name} ปฏิเสธคำขอแลกตุ๊กตา',
+    couponAvailableTitle: 'มีคูปองใหม่ในร้าน',
+    couponAvailableBody: 'แลก “{reward}” ได้แล้ว',
   },
 } as const;
 
@@ -138,6 +142,22 @@ export function buildDollTradeResolvedPayload(
       name: input.actorName,
     }),
     familyProfilePath(input.recipientId),
+  );
+}
+
+export function couponsShopPath(role: string): string {
+  return role === 'PARENT' ? '/parent/rewards?tab=wallet' : '/child/rewards?tab=wallet';
+}
+
+export function buildCouponAvailablePayload(
+  locale: Locale | string,
+  input: { rewardTitle: string; recipientRole: string },
+): PushPayload {
+  const copy = COPY[parseLocale(locale)];
+  return payload(
+    copy.couponAvailableTitle,
+    interpolate(copy.couponAvailableBody, { reward: input.rewardTitle }),
+    couponsShopPath(input.recipientRole),
   );
 }
 

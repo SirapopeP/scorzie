@@ -36,6 +36,7 @@ model User {
   pushSubscriptions   PushSubscription[]
   dollTradesSent      DollTrade[] @relation("DollTradeFrom")
   dollTradesReceived  DollTrade[] @relation("DollTradeTo")
+  rewardAudienceMemberships RewardAudienceMember[]
 }
 
 model PushSubscription {
@@ -106,10 +107,22 @@ model Reward {
   categoryId       String?
   proposalRejected Boolean      @default(false)
   createdAt        DateTime     @default(now())
+  audience         String       @default("EVERYONE") // EVERYONE | ALL_CHILDREN | ALL_PARENTS | SPECIFIC
   redemptions      Redemption[]
+  audienceMembers  RewardAudienceMember[]
 
   @@index([createdById])
   @@index([proposedById])
+}
+
+model RewardAudienceMember {
+  reward   Reward @relation(fields: [rewardId], references: [id], onDelete: Cascade)
+  rewardId String
+  user     User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId   String
+
+  @@id([rewardId, userId])
+  @@index([userId])
 }
 
 model Redemption {
