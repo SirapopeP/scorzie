@@ -1,6 +1,12 @@
 import { redirect } from 'next/navigation';
 import { getSession } from '@/lib/auth-actions';
-import { getActiveClawPlay, getClawCabinetState, getPlayableClawCabinetState } from '@/lib/claw-actions';
+import {
+  getActiveClawPlay,
+  getCabinetLock,
+  getClawCabinetState,
+  getPlayableClawCabinetState,
+} from '@/lib/claw-actions';
+import CabinetOccupiedClient from '../CabinetOccupiedClient';
 import MinigamePlayClient from '../MinigamePlayClient';
 
 export const dynamic = 'force-dynamic';
@@ -29,6 +35,11 @@ export default async function MinigameCabinetPage({
         : await getClawCabinetState(cabinetId);
   } catch {
     redirect('/minigame');
+  }
+
+  const lock = await getCabinetLock(cabinetId);
+  if (lock && !lock.heldByYou) {
+    return <CabinetOccupiedClient cabinetId={cabinetId} occupantName={lock.userName} />;
   }
 
   return (

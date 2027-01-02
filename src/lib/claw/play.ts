@@ -13,6 +13,7 @@ import {
   CLAW_PLAY_FINISHED,
   CLAW_SLOT_COUNT,
 } from './constants';
+import { requireCabinetLock } from './lock';
 import type { DollDefinition } from './dolls';
 import type {
   CaughtDollResult,
@@ -75,6 +76,7 @@ export async function startClawPlayForUser(
   userId: string,
   cabinetId: string = CLAW_CABINET_ID,
   now: Date = new Date(),
+  lockToken?: string | null,
 ): Promise<StartClawPlayResult> {
   const activePlay = await db.clawPlay.findFirst({
     where: { userId, status: CLAW_PLAY_ACTIVE },
@@ -85,6 +87,7 @@ export async function startClawPlayForUser(
     if (activePlay.cabinetId !== cabinetId) {
       throw new Error('Finish your current claw play first');
     }
+    await requireCabinetLock(db, cabinetId, userId, lockToken, now);
     const cabinet = await ensureCabinetReady(db, activePlay.cabinetId, now);
     return {
       playId: activePlay.id,
@@ -95,6 +98,7 @@ export async function startClawPlayForUser(
   }
 
   const cabinet = await requirePlayableCabinet(db, cabinetId, now);
+  await requireCabinetLock(db, cabinetId, userId, lockToken, now);
   const playCost = cabinet.playCost;
   if (!Number.isInteger(playCost) || playCost < 1) {
     throw new Error('Play cost must be at least 1');
@@ -136,6 +140,7 @@ export async function finishClawPlayForUser(
   playId: string,
   caughtSlotIndex: number | null,
   now: Date = new Date(),
+  lockToken?: string | null,
 ): Promise<FinishClawPlayResult> {
   const play = await db.clawPlay.findUnique({
     where: { id: playId },
@@ -163,6 +168,8 @@ export async function finishClawPlayForUser(
   if (play.status !== CLAW_PLAY_ACTIVE) {
     throw new Error('Claw play is already finished');
   }
+
+  await requireCabinetLock(db, play.cabinetId, userId, lockToken, now);
 
   let cabinet = await ensureCabinetReady(db, play.cabinetId, now);
   let caught: CaughtDollResult | null = null;

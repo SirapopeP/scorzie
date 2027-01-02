@@ -23,6 +23,14 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
 
   let childId = '';
   let poorChildId = '';
+  const lockTokens = new Map<string, string>();
+
+  async function lockFor(userId: string, cabinetId = 'family') {
+    const { acquireCabinetLock } = await import('./claw/lock.ts');
+    const lock = await prisma.$transaction((tx) => acquireCabinetLock(tx, cabinetId, userId));
+    lockTokens.set(`${userId}:${cabinetId}`, lock.token);
+    return lock.token;
+  }
 
   before(async () => {
     process.env.DATABASE_URL = databaseUrl;
@@ -68,12 +76,18 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
   });
 
   it('deducts 10 points, writes a ledger row, and rejects insufficient points', async () => {
+    const poorToken = await lockFor(poorChildId);
     await assert.rejects(
-      () => prisma.$transaction((tx) => startClawPlayForUser(tx, poorChildId)),
+      () => prisma.$transaction((tx) => startClawPlayForUser(tx, poorChildId, 'family', new Date(), poorToken)),
       /Not enough points/,
     );
+    const { releaseCabinetLock } = await import('./claw/lock.ts');
+    await prisma.$transaction((tx) => releaseCabinetLock(tx, 'family', poorChildId, poorToken));
 
-    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    const childToken = await lockFor(childId);
+    const started = await prisma.$transaction((tx) =>
+      startClawPlayForUser(tx, childId, 'family', new Date(), childToken),
+    );
     assert.equal(started.resumed, false);
     assert.equal(started.pointsBalance, 30);
 
@@ -85,26 +99,37 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
     assert.equal(ledger[0]?.amount, -CLAW_PLAY_COST);
     assert.equal(ledger[0]?.reason, 'Claw machine play');
 
-    const resumed = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    const resumed = await prisma.$transaction((tx) =>
+      startClawPlayForUser(tx, childId, 'family', new Date(), lockTokens.get(`${childId}:family`)),
+    );
     assert.equal(resumed.playId, started.playId);
     assert.equal(resumed.resumed, true);
     assert.equal(resumed.pointsBalance, 30);
     assert.equal(await prisma.$transaction((tx) => loadActiveClawPlayId(tx, childId)), started.playId);
 
     const missed = await prisma.$transaction((tx) =>
-      finishClawPlayForUser(tx, childId, started.playId, null),
+      finishClawPlayForUser(tx, childId, started.playId, null, new Date(), lockTokens.get(`${childId}:family`)),
     );
     assert.equal(missed.caught, null);
     assert.equal(await prisma.$transaction((tx) => loadActiveClawPlayId(tx, childId)), null);
   });
 
   it('adds a caught doll to the collection without awarding points', async () => {
-    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+    const started = await prisma.$transaction((tx) =>
+      startClawPlayForUser(tx, childId, 'family', new Date(), lockTokens.get(`${childId}:family`)),
+    );
     const slot = started.cabinet.slots.find((item) => !item.caught);
     assert.ok(slot);
 
     const finished = await prisma.$transaction((tx) =>
-      finishClawPlayForUser(tx, childId, started.playId, slot.slotIndex),
+      finishClawPlayForUser(
+        tx,
+        childId,
+        started.playId,
+        slot.slotIndex,
+        new Date(),
+        lockTokens.get(`${childId}:family`),
+      ),
     );
     assert.equal(finished.caught?.dollId, slot.dollId);
     assert.equal(finished.caught?.isNew, true);
@@ -155,9 +180,18 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
         where: { id: childId },
         data: { pointsBalance: { increment: CLAW_PLAY_COST } },
       });
-      const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, childId));
+      const started = await prisma.$transaction((tx) =>
+        startClawPlayForUser(tx, childId, 'family', new Date(), lockTokens.get(`${childId}:family`)),
+      );
       await prisma.$transaction((tx) =>
-        finishClawPlayForUser(tx, childId, started.playId, slot.slotIndex),
+        finishClawPlayForUser(
+          tx,
+          childId,
+          started.playId,
+          slot.slotIndex,
+          new Date(),
+          lockTokens.get(`${childId}:family`),
+        ),
       );
     }
 
@@ -218,7 +252,10 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
       }),
     );
 
-    const started = await prisma.$transaction((tx) => startClawPlayForUser(tx, extra.id, cabinet.id));
+    const extraToken = await lockFor(extra.id, cabinet.id);
+    const started = await prisma.$transaction((tx) =>
+      startClawPlayForUser(tx, extra.id, cabinet.id, new Date(), extraToken),
+    );
     assert.equal(started.pointsBalance, 25);
     const play = await prisma.clawPlay.findUnique({ where: { id: started.playId } });
     assert.equal(play?.playCost, 15);
@@ -227,7 +264,9 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
     const ledger = await prisma.transaction.findMany({ where: { userId: extra.id } });
     assert.equal(ledger[0]?.amount, -15);
 
-    await prisma.$transaction((tx) => finishClawPlayForUser(tx, extra.id, started.playId, null));
+    await prisma.$transaction((tx) =>
+      finishClawPlayForUser(tx, extra.id, started.playId, null, new Date(), extraToken),
+    );
   });
 
   it('hides closed cabinets from players and blocks plays server-side', async () => {
@@ -253,7 +292,7 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
       data: { name: 'ClosedPlay', role: 'CHILD', pointsBalance: 30 },
     });
     await assert.rejects(
-      () => prisma.$transaction((tx) => startClawPlayForUser(tx, player.id, closed.id)),
+      () => prisma.$transaction((tx) => startClawPlayForUser(tx, player.id, closed.id, new Date(), 'no-lock')),
       /Cabinet is closed/,
     );
 
@@ -268,5 +307,44 @@ describe('claw machine plays, cabinet resets, and collection', { concurrency: 1 
     );
     const opened = await prisma.$transaction((tx) => listOpenCabinetCards(tx, childId));
     assert.equal(opened.some((card) => card.id === closed.id), true);
+  });
+
+  it('locks a cabinet to one player and lets the same user reclaim it from another tab', async () => {
+    const {
+      acquireCabinetLock,
+      heartbeatCabinetLock,
+      releaseCabinetLock,
+      forceReleaseCabinetLock,
+      readCabinetLock,
+    } = await import('./claw/lock.ts');
+    const other = await prisma.user.create({
+      data: { name: 'Nid', role: 'CHILD', pointsBalance: 40 },
+    });
+
+    const first = await prisma.$transaction((tx) => acquireCabinetLock(tx, 'family', childId));
+    const view = await prisma.$transaction((tx) => readCabinetLock(tx, 'family', other.id));
+    assert.equal(view?.heldByYou, false);
+    await assert.rejects(
+      () => prisma.$transaction((tx) => acquireCabinetLock(tx, 'family', other.id)),
+      /someone else/,
+    );
+    await assert.rejects(
+      () => prisma.$transaction((tx) => startClawPlayForUser(tx, other.id, 'family', new Date(), 'nope')),
+      /Cabinet lock required/,
+    );
+
+    const second = await prisma.$transaction((tx) => acquireCabinetLock(tx, 'family', childId));
+    assert.notEqual(first.token, second.token);
+    await assert.rejects(
+      () => prisma.$transaction((tx) => heartbeatCabinetLock(tx, 'family', childId, first.token)),
+      /Cabinet lock lost/,
+    );
+
+    await prisma.$transaction((tx) => releaseCabinetLock(tx, 'family', childId, second.token));
+    const taken = await prisma.$transaction((tx) => acquireCabinetLock(tx, 'family', other.id));
+    assert.equal(taken.cabinetId, 'family');
+    await prisma.$transaction((tx) => forceReleaseCabinetLock(tx, 'family'));
+    const cleared = await prisma.$transaction((tx) => readCabinetLock(tx, 'family', childId));
+    assert.equal(cleared, null);
   });
 });

@@ -6,10 +6,24 @@ import {
   archiveClawCabinet,
   archiveDollCollection,
   createClawCabinet,
+  forceReleaseClawCabinet,
   renameDollCollection,
+  saveDollCollectionFit,
   updateClawCabinet,
 } from '@/lib/claw-admin-actions';
 import type { DollCollider } from '@/lib/claw/collider';
+import {
+  DOLL_SIZE_SCALE_MAX,
+  DOLL_SIZE_SCALE_MIN,
+  nextQuarterTurn,
+  type DollFit,
+} from '@/lib/claw/fit';
+import {
+  CABINET_ACCENT_SWATCHES,
+  CABINET_BODY_SWATCHES,
+  DEFAULT_CABINET_ACCENT_COLOR,
+  DEFAULT_CABINET_BODY_COLOR,
+} from '@/lib/claw/theme';
 import type { AdminCabinetRow, AdminCollectionRow } from '@/lib/claw/types';
 import LazyDollPreview from '@/components/minigame/preview/LazyDollPreview';
 import { useI18n } from '@/components/I18nProvider';
@@ -20,10 +34,17 @@ const LocalModelPreview = dynamic(() => import('@/components/minigame/preview/Lo
   loading: () => <div className="minigame-preview-fallback" />,
 });
 
+const CollectionFitPreview = dynamic(() => import('@/components/minigame/preview/CollectionFitPreview'), {
+  ssr: false,
+  loading: () => <div className="minigame-preview-fallback" />,
+});
+
 type ManageState = {
   collections: AdminCollectionRow[];
   cabinets: AdminCabinetRow[];
 };
+
+const DEFAULT_FIT: DollFit = { sizeScale: 1, rotX: 0, rotY: 0, rotZ: 0 };
 
 export default function ManageClient({ initial }: { initial: ManageState }) {
   const { dict, locale, getErrorMessage } = useI18n();
@@ -38,12 +59,15 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewExt, setPreviewExt] = useState<'glb' | 'fbx'>('glb');
   const [collider, setCollider] = useState<DollCollider | null>(null);
+  const [importFit, setImportFit] = useState<DollFit>(DEFAULT_FIT);
   const [cabinetNameEn, setCabinetNameEn] = useState('');
   const [cabinetNameTh, setCabinetNameTh] = useState('');
   const [cabinetCollectionId, setCabinetCollectionId] = useState(initial.collections[0]?.id ?? '');
   const [cabinetCost, setCabinetCost] = useState(10);
   const [cabinetOpen, setCabinetOpen] = useState(true);
   const [cabinetOrder, setCabinetOrder] = useState(0);
+  const [cabinetBody, setCabinetBody] = useState(DEFAULT_CABINET_BODY_COLOR);
+  const [cabinetAccent, setCabinetAccent] = useState(DEFAULT_CABINET_ACCENT_COLOR);
 
   const collectionOptions = useMemo(() => collections, [collections]);
 
@@ -51,6 +75,7 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     setFile(next);
     setCollider(null);
+    setImportFit(DEFAULT_FIT);
     if (!next) {
       setPreviewUrl(null);
       return;
@@ -72,6 +97,10 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
       form.set('file', file);
       form.set('nameEn', nameEn);
       form.set('nameTh', nameTh);
+      form.set('sizeScale', String(importFit.sizeScale));
+      form.set('rotX', String(importFit.rotX));
+      form.set('rotY', String(importFit.rotY));
+      form.set('rotZ', String(importFit.rotZ));
       if (collectionId) form.set('collectionId', collectionId);
       if (collider) form.set('collider', JSON.stringify(collider));
       const response = await fetch('/api/parent/minigame/collections', {
@@ -139,7 +168,9 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
         </div>
         {previewUrl ? (
           <div className="minigame-admin-preview" data-testid="admin-model-preview">
-            <LocalModelPreview url={previewUrl} ext={previewExt} onCollider={setCollider} />
+            <LocalModelPreview url={previewUrl} ext={previewExt} fit={importFit} onCollider={setCollider} />
+            <FitControls fit={importFit} onChange={setImportFit} />
+            <p className="text-muted">{dict.minigame.fitPreviewHint}</p>
           </div>
         ) : null}
         <button type="button" className="btn btn-primary" disabled={busy} onClick={() => void submitUpload()}>
@@ -154,7 +185,7 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
             const name = locale === 'th' ? collection.nameTh : collection.nameEn;
             return (
               <article key={collection.id} className="glass-panel minigame-collection-card">
-                <LazyDollPreview collection={collection.collection} doll={collection.previewDoll} />
+                <LazyDollPreview collection={collection.collection} doll={collection.previewDoll} autoRotate={false} />
                 <h3>{name}</h3>
                 <p className="text-muted">
                   {collection.variantCount} · {collection.catchCount} {dict.minigame.catchesLabel}
@@ -167,32 +198,14 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
                   }
                 />
                 {collection.modelKind !== 'BUILTIN_TEDDY' ? (
-                  <>
-                    <label className="minigame-replace-label">
-                      {dict.minigame.replaceModel}
-                      <input
-                        type="file"
-                        accept=".glb,.fbx,model/gltf-binary"
-                        onChange={(event) => onFileChange(event.target.files?.[0] ?? null)}
-                      />
-                    </label>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      disabled={busy}
-                      onClick={() => void submitUpload(collection.id)}
-                    >
-                      {dict.minigame.replaceModel}
-                    </button>
-                    <button
-                      type="button"
-                      className="btn btn-outline"
-                      disabled={busy}
-                      onClick={() => run(() => archiveDollCollection(collection.id))}
-                    >
-                      {dict.minigame.archiveCollection}
-                    </button>
-                  </>
+                  <CollectionFitEditor
+                    collection={collection}
+                    disabled={busy}
+                    onSave={(fit) => run(() => saveDollCollectionFit(collection.id, fit))}
+                    onReplaceFile={onFileChange}
+                    onReplace={() => void submitUpload(collection.id)}
+                    onArchive={() => run(() => archiveDollCollection(collection.id))}
+                  />
                 ) : (
                   <p className="text-muted">{dict.minigame.builtinTeddyHint}</p>
                 )}
@@ -253,6 +266,12 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
             {dict.minigame.openCabinet}
           </label>
         </div>
+        <ColorFields
+          bodyColor={cabinetBody}
+          accentColor={cabinetAccent}
+          onBody={setCabinetBody}
+          onAccent={setCabinetAccent}
+        />
         <button
           type="button"
           className="btn btn-primary"
@@ -266,6 +285,8 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
                 playCost: cabinetCost,
                 isOpen: cabinetOpen,
                 displayOrder: cabinetOrder,
+                bodyColor: cabinetBody,
+                accentColor: cabinetAccent,
               }),
             )
           }
@@ -286,10 +307,143 @@ export default function ManageClient({ initial }: { initial: ManageState }) {
               locale={locale}
               onSave={(input) => run(() => updateClawCabinet(cabinet.id, input))}
               onArchive={() => run(() => archiveClawCabinet(cabinet.id))}
+              onForceRelease={() => run(() => forceReleaseClawCabinet(cabinet.id))}
             />
           ))}
         </div>
       </section>
+    </div>
+  );
+}
+
+function FitControls({ fit, onChange }: { fit: DollFit; onChange: (fit: DollFit) => void }) {
+  const { dict, t } = useI18n();
+  return (
+    <div className="minigame-fit-controls">
+      <label>
+        {t(dict.minigame.sizeScaleLabel, { percent: Math.round(fit.sizeScale * 100) })}
+        <input
+          type="range"
+          min={DOLL_SIZE_SCALE_MIN}
+          max={DOLL_SIZE_SCALE_MAX}
+          step={0.05}
+          value={fit.sizeScale}
+          onChange={(event) => onChange({ ...fit, sizeScale: Number(event.target.value) })}
+        />
+      </label>
+      <div className="minigame-fit-row">
+        <span>{dict.minigame.rotateFront}</span>
+        <button type="button" className="btn btn-outline" onClick={() => onChange({ ...fit, rotY: nextQuarterTurn(fit.rotY, -90) })}>
+          {dict.minigame.rotateLeft}
+        </button>
+        <button type="button" className="btn btn-outline" onClick={() => onChange({ ...fit, rotY: nextQuarterTurn(fit.rotY, 90) })}>
+          {dict.minigame.rotateRight}
+        </button>
+      </div>
+      <div className="minigame-fit-row">
+        <span>{dict.minigame.fixLyingDown}</span>
+        <button type="button" className="btn btn-outline" onClick={() => onChange({ ...fit, rotX: nextQuarterTurn(fit.rotX, 90) })}>
+          {dict.minigame.rotateX}
+        </button>
+        <button type="button" className="btn btn-outline" onClick={() => onChange({ ...fit, rotZ: nextQuarterTurn(fit.rotZ, 90) })}>
+          {dict.minigame.rotateZ}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function CollectionFitEditor({
+  collection,
+  disabled,
+  onSave,
+  onReplaceFile,
+  onReplace,
+  onArchive,
+}: {
+  collection: AdminCollectionRow;
+  disabled: boolean;
+  onSave: (fit: DollFit) => void;
+  onReplaceFile: (file: File | null) => void;
+  onReplace: () => void;
+  onArchive: () => void;
+}) {
+  const { dict } = useI18n();
+  const [fit, setFit] = useState<DollFit>(collection.fit);
+  return (
+    <>
+      <div className="minigame-admin-preview" data-testid={`fit-preview-${collection.id}`}>
+        <CollectionFitPreview collection={collection.collection} doll={collection.previewDoll} fit={fit} />
+      </div>
+      <FitControls fit={fit} onChange={setFit} />
+      <p className="text-muted">{dict.minigame.fitPreviewHint}</p>
+      <button type="button" className="btn btn-primary" disabled={disabled} onClick={() => onSave(fit)}>
+        {dict.minigame.saveFit}
+      </button>
+      <label className="minigame-replace-label">
+        {dict.minigame.replaceModel}
+        <input
+          type="file"
+          accept=".glb,.fbx,model/gltf-binary"
+          onChange={(event) => onReplaceFile(event.target.files?.[0] ?? null)}
+        />
+      </label>
+      <button type="button" className="btn btn-outline" disabled={disabled} onClick={onReplace}>
+        {dict.minigame.replaceModel}
+      </button>
+      <button type="button" className="btn btn-outline" disabled={disabled} onClick={onArchive}>
+        {dict.minigame.archiveCollection}
+      </button>
+    </>
+  );
+}
+
+function ColorFields({
+  bodyColor,
+  accentColor,
+  onBody,
+  onAccent,
+}: {
+  bodyColor: string;
+  accentColor: string;
+  onBody: (value: string) => void;
+  onAccent: (value: string) => void;
+}) {
+  const { dict } = useI18n();
+  return (
+    <div className="minigame-color-fields">
+      <div>
+        <p>{dict.minigame.bodyColor}</p>
+        <div className="minigame-swatches">
+          {CABINET_BODY_SWATCHES.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className={`minigame-swatch${bodyColor === color ? ' is-selected' : ''}`}
+              style={{ background: color }}
+              aria-label={color}
+              onClick={() => onBody(color)}
+            />
+          ))}
+          <input type="color" value={bodyColor} onChange={(event) => onBody(event.target.value)} />
+        </div>
+      </div>
+      <div>
+        <p>{dict.minigame.accentColor}</p>
+        <div className="minigame-swatches">
+          {CABINET_ACCENT_SWATCHES.map((color) => (
+            <button
+              key={color}
+              type="button"
+              className={`minigame-swatch${accentColor === color ? ' is-selected' : ''}`}
+              style={{ background: color }}
+              aria-label={color}
+              onClick={() => onAccent(color)}
+            />
+          ))}
+          <input type="color" value={accentColor} onChange={(event) => onAccent(event.target.value)} />
+        </div>
+      </div>
     </div>
   );
 }
@@ -324,6 +478,7 @@ function CabinetEditor({
   locale,
   onSave,
   onArchive,
+  onForceRelease,
 }: {
   cabinet: AdminCabinetRow;
   collections: AdminCollectionRow[];
@@ -336,8 +491,11 @@ function CabinetEditor({
     playCost: number;
     isOpen: boolean;
     displayOrder?: number;
+    bodyColor?: string;
+    accentColor?: string;
   }) => void;
   onArchive: () => void;
+  onForceRelease: () => void;
 }) {
   const { dict, t } = useI18n();
   const [nameEn, setNameEn] = useState(cabinet.nameEn);
@@ -346,14 +504,24 @@ function CabinetEditor({
   const [playCost, setPlayCost] = useState(cabinet.playCost);
   const [isOpen, setIsOpen] = useState(cabinet.isOpen);
   const [displayOrder, setDisplayOrder] = useState(cabinet.displayOrder);
+  const [bodyColor, setBodyColor] = useState(cabinet.bodyColor);
+  const [accentColor, setAccentColor] = useState(cabinet.accentColor);
 
   return (
-    <article className="glass-panel minigame-cabinet-admin-card">
+    <article
+      className="glass-panel minigame-cabinet-admin-card"
+      style={{ borderColor: bodyColor, boxShadow: `inset 0 0 0 3px ${accentColor}` }}
+    >
       <h3>{locale === 'th' ? cabinet.nameTh : cabinet.nameEn}</h3>
       <p className="text-muted">
         {t(dict.minigame.dollsLeft, { count: cabinet.remainingCount })} · {cabinet.playCount}{' '}
         {dict.minigame.playsLabel}
       </p>
+      {cabinet.occupiedByName ? (
+        <p data-testid={`admin-cabinet-busy-${cabinet.id}`}>
+          {t(dict.minigame.playingBy, { name: cabinet.occupiedByName })}
+        </p>
+      ) : null}
       <div className="minigame-manage-grid">
         <input value={nameEn} onChange={(event) => setNameEn(event.target.value)} />
         <input value={nameTh} onChange={(event) => setNameTh(event.target.value)} />
@@ -375,15 +543,28 @@ function CabinetEditor({
           {dict.minigame.openCabinet}
         </label>
       </div>
+      <ColorFields
+        bodyColor={bodyColor}
+        accentColor={accentColor}
+        onBody={setBodyColor}
+        onAccent={setAccentColor}
+      />
       <div className="minigame-catch-actions">
         <button
           type="button"
           className="btn btn-primary"
           disabled={disabled}
-          onClick={() => onSave({ nameEn, nameTh, collectionId, playCost, isOpen, displayOrder })}
+          onClick={() =>
+            onSave({ nameEn, nameTh, collectionId, playCost, isOpen, displayOrder, bodyColor, accentColor })
+          }
         >
           {dict.common.save}
         </button>
+        {cabinet.occupiedByName ? (
+          <button type="button" className="btn btn-outline" disabled={disabled} onClick={onForceRelease}>
+            {dict.minigame.forceRelease}
+          </button>
+        ) : null}
         <button type="button" className="btn btn-outline" disabled={disabled} onClick={onArchive}>
           {dict.minigame.archiveCabinet}
         </button>

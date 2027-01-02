@@ -1,19 +1,35 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { finishClawPlay, getPlayableClawCabinetState, startClawPlay } from '@/lib/claw-actions';
+import {
+  acquireClawCabinetLock,
+  finishClawPlay,
+  getCabinetLock,
+  getPlayableClawCabinetState,
+  heartbeatClawCabinetLock,
+  releaseClawCabinetLock,
+  startClawPlay,
+} from '@/lib/claw-actions';
 import { formatClawCountdown, remainingUntilReset } from '@/lib/claw/countdown';
+import { CLAW_LOCK_HEARTBEAT_MS, CLAW_LOCK_TOKEN_KEY_PREFIX } from '@/lib/claw/lock-constants';
 import type { CaughtDollResult, ClawCabinetState } from '@/lib/claw/types';
 import { GAME_STATE } from '@/components/minigame/game/config';
 import { useClawStore } from '@/components/minigame/game/store';
 import { useClawInput } from '@/components/minigame/input/useClawInput';
 import MinigameLoader from '@/components/minigame/MinigameLoader';
 import CatchCelebration from '@/components/minigame/CatchCelebration';
+import { useClawAudio } from '@/components/minigame/audio/useClawAudio';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
+import CabinetOccupiedClient from './CabinetOccupiedClient';
 
 const CATCH_SETTLE_MS = 1800;
+
+function lockStorageKey(cabinetId: string) {
+  return `${CLAW_LOCK_TOKEN_KEY_PREFIX}${cabinetId}`;
+}
 
 export default function MinigamePlayClient({
   initialCabinet,
@@ -25,6 +41,7 @@ export default function MinigamePlayClient({
   initialPlayId: string | null;
 }) {
   const { dict, t, locale, getErrorMessage } = useI18n();
+  const router = useRouter();
   const refreshAfterMutation = useRefreshAfterMutation();
   const gameState = useClawStore((state) => state.gameState);
   const roundActive = useClawStore((state) => state.roundActive);
@@ -52,13 +69,22 @@ export default function MinigamePlayClient({
   const [error, setError] = useState('');
   const [caught, setCaught] = useState<CaughtDollResult | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  const [lockReady, setLockReady] = useState(false);
+  const [occupiedBy, setOccupiedBy] = useState<string | null>(null);
+  const [lockLost, setLockLost] = useState(false);
   const finishingRef = useRef(false);
   const sawBusyRef = useRef(false);
   const playIdRef = useRef<string | null>(initialPlayId);
   const resumedPlayRef = useRef<string | null>(null);
   const expiredResetKeyRef = useRef<string | null>(null);
+  const lockTokenRef = useRef<string | null>(null);
   const playCost = cabinet.playCost;
   const cabinetName = locale === 'th' ? cabinet.nameTh : cabinet.nameEn;
+  const { muted, toggleMute, unlock } = useClawAudio(
+    gameState,
+    roundActive,
+    caughtSlotIndex != null || Boolean(caught),
+  );
 
   useEffect(() => {
     syncCabinet(cabinet);
@@ -74,6 +100,63 @@ export default function MinigamePlayClient({
       resetSession();
     };
   }, [resetSession]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const key = lockStorageKey(cabinet.id);
+
+    async function takeLock() {
+      try {
+        const acquired = await acquireClawCabinetLock(cabinet.id);
+        if (cancelled) {
+          await releaseClawCabinetLock(cabinet.id, acquired.token);
+          return;
+        }
+        lockTokenRef.current = acquired.token;
+        window.sessionStorage.setItem(key, acquired.token);
+        setLockReady(true);
+        setOccupiedBy(null);
+        setLockLost(false);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : '';
+        if (message === 'Cabinet is being played by someone else') {
+          const lock = await getCabinetLock(cabinet.id);
+          setOccupiedBy(lock?.userName ?? dict.minigame.someoneElse);
+          return;
+        }
+        setError(getErrorMessage(err));
+      }
+    }
+
+    void takeLock();
+
+    const heartbeat = window.setInterval(() => {
+      const token = lockTokenRef.current;
+      if (!token) return;
+      void heartbeatClawCabinetLock(cabinet.id, token).catch(() => {
+        setLockLost(true);
+        setLockReady(false);
+      });
+    }, CLAW_LOCK_HEARTBEAT_MS);
+
+    const release = () => {
+      const token = lockTokenRef.current;
+      if (!token) return;
+      const payload = JSON.stringify({ cabinetId: cabinet.id, token, action: 'release' });
+      navigator.sendBeacon?.('/api/minigame/lock', new Blob([payload], { type: 'application/json' }));
+      void releaseClawCabinetLock(cabinet.id, token);
+      lockTokenRef.current = null;
+      window.sessionStorage.removeItem(key);
+    };
+
+    window.addEventListener('pagehide', release);
+    return () => {
+      cancelled = true;
+      window.clearInterval(heartbeat);
+      window.removeEventListener('pagehide', release);
+      release();
+    };
+  }, [cabinet.id, dict.minigame.someoneElse, getErrorMessage]);
 
   const refreshCabinet = useCallback(async () => {
     const next = await getPlayableClawCabinetState(cabinet.id);
@@ -100,12 +183,13 @@ export default function MinigamePlayClient({
 
   const finishRound = useCallback(async () => {
     const activePlayId = playIdRef.current;
-    if (!activePlayId || finishingRef.current) return;
+    const token = lockTokenRef.current;
+    if (!activePlayId || !token || finishingRef.current) return;
     finishingRef.current = true;
     setBusy(true);
     try {
       const slotIndex = useClawStore.getState().caughtSlotIndex;
-      const result = await finishClawPlay(activePlayId, slotIndex);
+      const result = await finishClawPlay(activePlayId, slotIndex, token);
       setCabinet(result.cabinet);
       setCaught(result.caught);
       playIdRef.current = null;
@@ -126,11 +210,12 @@ export default function MinigamePlayClient({
       resumedPlayRef.current = null;
       return;
     }
+    if (!lockReady) return;
     if (resumedPlayRef.current === initialPlayId) return;
     resumedPlayRef.current = initialPlayId;
     const store = useClawStore.getState();
     if (!store.roundActive) beginRound();
-  }, [beginRound, initialPlayId]);
+  }, [beginRound, initialPlayId, lockReady]);
 
   useEffect(() => {
     if (!roundActive) {
@@ -155,7 +240,8 @@ export default function MinigamePlayClient({
   }, [caughtSlotIndex, finishRound, gameState, roundActive]);
 
   const handleAction = useCallback(async () => {
-    if (busy) return;
+    if (busy || !lockReady) return;
+    await unlock();
     if (gameState === GAME_STATE.DROPPING) {
       requestGrab();
       return;
@@ -166,10 +252,16 @@ export default function MinigamePlayClient({
       return;
     }
 
+    const token = lockTokenRef.current;
+    if (!token) {
+      setError(dict.errors.cabinetLockRequired);
+      return;
+    }
+
     setBusy(true);
     setError('');
     try {
-      const result = await startClawPlay(cabinet.id);
+      const result = await startClawPlay(cabinet.id, token);
       playIdRef.current = result.playId;
       resumedPlayRef.current = result.playId;
       setPointsBalance(result.pointsBalance);
@@ -185,13 +277,16 @@ export default function MinigamePlayClient({
     beginRound,
     busy,
     cabinet.id,
+    dict.errors.cabinetLockRequired,
     dict.errors.notEnoughPoints,
     gameState,
     getErrorMessage,
+    lockReady,
     playCost,
     pointsBalance,
     requestGrab,
     syncCabinet,
+    unlock,
   ]);
 
   const { bindDirection } = useClawInput(() => {
@@ -214,7 +309,26 @@ export default function MinigamePlayClient({
     now,
   ]);
 
+  if (occupiedBy) {
+    return <CabinetOccupiedClient cabinetId={cabinet.id} occupantName={occupiedBy} />;
+  }
+
+  if (lockLost) {
+    return (
+      <div className="minigame-collection-page">
+        <div className="glass-panel minigame-occupied-panel" data-testid="cabinet-lock-lost">
+          <h1>{dict.minigame.lockLostTitle}</h1>
+          <p>{dict.minigame.lockLostHint}</p>
+          <button type="button" className="btn btn-primary" onClick={() => router.push('/minigame')}>
+            {dict.minigame.backToCabinets}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   const canPlay =
+    lockReady &&
     !busy &&
     (gameState === GAME_STATE.IDLE || gameState === GAME_STATE.MOVING) &&
     pointsBalance >= playCost;
@@ -237,6 +351,17 @@ export default function MinigamePlayClient({
           </div>
         </div>
         <div className="minigame-toolbar-actions">
+          <button
+            type="button"
+            className="btn btn-outline"
+            data-testid="claw-mute-toggle"
+            onClick={() => {
+              void unlock();
+              toggleMute();
+            }}
+          >
+            {muted ? dict.minigame.unmuteSound : dict.minigame.muteSound}
+          </button>
           <Link href="/minigame/collection" className="btn btn-outline">
             {dict.minigame.collection}
           </Link>
@@ -244,7 +369,7 @@ export default function MinigamePlayClient({
       </div>
 
       <div className="minigame-stage">
-        <MinigameLoader />
+        {lockReady ? <MinigameLoader /> : <div className="minigame-loading">{dict.minigame.lockingCabinet}</div>}
         <div className="minigame-hud">
           <div className="minigame-hud-top">
             <div className="minigame-chip">
@@ -284,7 +409,7 @@ export default function MinigamePlayClient({
               onClick={() => void handleAction()}
               disabled={!(canPlay || canGrab)}
             >
-              {busy ? dict.common.loading : actionLabel}
+              {busy || !lockReady ? dict.common.loading : actionLabel}
             </button>
           </div>
         </div>

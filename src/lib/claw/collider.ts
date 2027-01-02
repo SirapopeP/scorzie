@@ -1,3 +1,5 @@
+import { autoFitScale, TEDDY_WORLD_GEOM_MEAN } from './fit';
+
 export type DollCollider = {
   shape: 'box' | 'sphere';
   args: [number, number, number] | [number];
@@ -23,7 +25,7 @@ export const DEFAULT_UPLOAD_COLLIDER: DollCollider = {
 
 const MIN_COLLIDER = 0.35;
 const MAX_COLLIDER = 1.2;
-const TARGET_DOLL_SIZE = 0.85;
+const COLLIDER_TO_VISUAL = 0.8 / TEDDY_WORLD_GEOM_MEAN;
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -77,20 +79,31 @@ export function normalizeCollider(
   };
 }
 
-export function colliderFromBounds(size: { x: number; y: number; z: number }): DollCollider {
-  const maxDim = Math.max(size.x, size.y, size.z, 0.0001);
-  const visualScale = TARGET_DOLL_SIZE / maxDim;
+export function colliderFromOrientedBounds(
+  size: { x: number; y: number; z: number },
+  sizeScale = 1,
+): DollCollider {
+  const visualScale = autoFitScale(size, sizeScale);
+  const fitted = {
+    x: size.x * visualScale,
+    y: size.y * visualScale,
+    z: size.z * visualScale,
+  };
   return normalizeCollider(
     {
       shape: 'box',
       args: [
-        clamp(size.x * visualScale, MIN_COLLIDER, MAX_COLLIDER),
-        clamp(size.y * visualScale, MIN_COLLIDER, MAX_COLLIDER),
-        clamp(size.z * visualScale, MIN_COLLIDER, MAX_COLLIDER),
+        clamp(fitted.x * COLLIDER_TO_VISUAL, MIN_COLLIDER, MAX_COLLIDER),
+        clamp(fitted.y * COLLIDER_TO_VISUAL, MIN_COLLIDER, MAX_COLLIDER),
+        clamp(fitted.z * COLLIDER_TO_VISUAL, MIN_COLLIDER, MAX_COLLIDER),
       ],
       visualScale,
       visualOffset: [0, -0.4, 0],
     },
     false,
   );
+}
+
+export function colliderFromBounds(size: { x: number; y: number; z: number }): DollCollider {
+  return colliderFromOrientedBounds(size, 1);
 }

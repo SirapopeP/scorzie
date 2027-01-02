@@ -102,6 +102,11 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Close cabinets that use this collection first': 'closeCabinetsFirst',
   'Cabinet cannot open without a model': 'cabinetNeedsModel',
   'Model file is missing': 'modelFileMissing',
+  'Cabinet is being played by someone else': 'cabinetBusy',
+  'Cabinet lock required': 'cabinetLockRequired',
+  'Cabinet lock lost': 'cabinetLockLost',
+  'Cabinet color must be a hex color like #ff8fa3': 'invalidCabinetColor',
+  'Accent color must be a hex color like #ffd166': 'invalidAccentColor',
 };
 
 export function translateError(message: string, dictionary: Dictionary): string {

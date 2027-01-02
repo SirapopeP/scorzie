@@ -7,6 +7,8 @@ import {
 } from './constants';
 import { collectionHasPlayableModel, loadCollectionVariants, loadVariantMap, toCollectionModel } from './catalog';
 import { rollCabinetDollIds } from './dolls';
+import { clearExpiredCabinetLocks } from './lock';
+import { DEFAULT_CABINET_ACCENT_COLOR, DEFAULT_CABINET_BODY_COLOR, normalizeHexColor } from './theme';
 import type { ClawCabinetCard, ClawCabinetState } from './types';
 
 type CabinetDb = Prisma.TransactionClient;
@@ -26,6 +28,8 @@ export async function serializeCabinet(
     cycleId: string;
     resetAt: Date;
     resetsAt: Date;
+    bodyColor?: string | null;
+    accentColor?: string | null;
     collection: {
       id: string;
       nameEn: string;
@@ -33,6 +37,10 @@ export async function serializeCabinet(
       modelKind: string;
       modelExt: string | null;
       colliderJson: string | null;
+      sizeScale?: number | null;
+      rotX?: number | null;
+      rotY?: number | null;
+      rotZ?: number | null;
       updatedAt: Date;
     };
     slots: Array<{ slotIndex: number; dollId: string; caught: boolean }>;
@@ -70,6 +78,8 @@ export async function serializeCabinet(
     resetsAt: cabinet.resetsAt.toISOString(),
     remainingCount: slots.filter((slot) => !slot.caught).length,
     slots,
+    bodyColor: normalizeHexColor(cabinet.bodyColor, DEFAULT_CABINET_BODY_COLOR),
+    accentColor: normalizeHexColor(cabinet.accentColor, DEFAULT_CABINET_ACCENT_COLOR),
   };
 }
 
@@ -232,9 +242,11 @@ export async function listOpenCabinetCards(
   userId: string,
   now: Date = new Date(),
 ): Promise<ClawCabinetCard[]> {
+  await clearExpiredCabinetLocks(db, now);
+
   const cabinets = await db.clawCabinet.findMany({
     where: { archived: false, isOpen: true },
-    include: { collection: true },
+    include: { collection: true, lock: { include: { user: { select: { name: true } } } } },
     orderBy: [{ displayOrder: 'asc' }, { nameEn: 'asc' }],
   });
 
@@ -245,6 +257,7 @@ export async function listOpenCabinetCards(
     }
 
     const state = await ensureCabinetReady(db, cabinet.id, now);
+    const lock = cabinet.lock && cabinet.lock.expiresAt.getTime() > now.getTime() ? cabinet.lock : null;
     const variants = await loadCollectionVariants(db, cabinet.collectionId);
     const owned = await db.dollCatch.findMany({
       where: {
@@ -266,6 +279,10 @@ export async function listOpenCabinetCards(
       catalogSize: variants.length,
       collection: state.collection,
       previewDoll: variants[0] ?? state.slots[0]!.doll,
+      bodyColor: state.bodyColor,
+      accentColor: state.accentColor,
+      occupiedByName: lock && lock.userId !== userId ? lock.user.name : null,
+      occupiedByYou: Boolean(lock && lock.userId === userId),
     });
   }
 

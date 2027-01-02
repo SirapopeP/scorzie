@@ -12,6 +12,7 @@ import { DOLL_CATALOG } from './dolls.ts';
 const PRE_PROPOSAL_MIGRATION = '20261230010000_reward_created_by';
 const PROPOSAL_MIGRATION = '20261231010000_reward_proposal_status';
 const CLAW_MIGRATION = '20261231020000_claw_multi_cabinet';
+const FIT_LOCK_MIGRATION = '20270101010000_claw_fit_lock_theme';
 const FAILED_PROPOSAL_CHECKSUM = '70c6b97e04a330fa7580a69ca3a73a4ab6ed103bcd160be6ef94a28f7c394b04';
 
 function runPrepareDb(databaseUrl: string) {
@@ -174,7 +175,12 @@ function readFamilySnapshot(dbPath: string) {
     cabinet: db
       .prepare(`SELECT id, collectionId, playCost, isOpen, cycleId FROM "ClawCabinet" WHERE id = 'family'`)
       .get(),
-    collection: db.prepare(`SELECT id, modelKind FROM "DollCollection" WHERE id = ?`).get(TEDDY_COLLECTION_ID),
+    collection: db
+      .prepare(`SELECT id, modelKind, sizeScale, rotX, rotY, rotZ FROM "DollCollection" WHERE id = ?`)
+      .get(TEDDY_COLLECTION_ID),
+    cabinetTheme: db
+      .prepare(`SELECT bodyColor, accentColor FROM "ClawCabinet" WHERE id = 'family'`)
+      .get(),
     variants: db.prepare(`SELECT id FROM "DollVariant" WHERE collectionId = ?`).all(TEDDY_COLLECTION_ID) as Array<{
       id: string;
     }>,
@@ -234,7 +240,15 @@ describe('prod-like claw migration after failed proposal deploy', { concurrency:
       isOpen: 1,
       cycleId: 'cycle-1',
     });
-    assert.deepEqual(migrated.collection, { id: TEDDY_COLLECTION_ID, modelKind: 'BUILTIN_TEDDY' });
+    assert.deepEqual(migrated.collection, {
+      id: TEDDY_COLLECTION_ID,
+      modelKind: 'BUILTIN_TEDDY',
+      sizeScale: 1,
+      rotX: 0,
+      rotY: 0,
+      rotZ: 0,
+    });
+    assert.deepEqual(migrated.cabinetTheme, { bodyColor: '#ff8fa3', accentColor: '#ffd166' });
     assert.equal(migrated.variants.length, DOLL_CATALOG.length);
     for (const doll of DOLL_CATALOG) {
       assert.equal(
@@ -243,8 +257,10 @@ describe('prod-like claw migration after failed proposal deploy', { concurrency:
       );
     }
     assert.equal(migrated.tables.includes('DollCollection'), true);
+    assert.equal(migrated.tables.includes('ClawCabinetLock'), true);
     assert.equal(migrated.applied.includes(PROPOSAL_MIGRATION), true);
     assert.equal(migrated.applied.includes(CLAW_MIGRATION), true);
+    assert.equal(migrated.applied.includes(FIT_LOCK_MIGRATION), true);
     assertNoDrift(databaseUrl);
 
     const second = runPrepareDb(databaseUrl);

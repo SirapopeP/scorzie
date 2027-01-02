@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { TOY_LAYOUT } from '@/lib/claw/constants';
 import type { DollDefinition } from '@/lib/claw/dolls';
+import { DEFAULT_CABINET_ACCENT_COLOR, DEFAULT_CABINET_BODY_COLOR } from '@/lib/claw/theme';
 import type { ClawCabinetState, ClawCollectionModel } from '@/lib/claw/types';
 import { getClawPose } from './clawPose';
 import { GAME_STATE, type GameState } from './config';
@@ -13,12 +14,18 @@ export type SceneToy = {
   doll: DollDefinition;
 };
 
+export type CabinetTheme = {
+  bodyColor: string;
+  accentColor: string;
+};
+
 type ClawGameStore = {
   gameState: GameState;
   clawPosition: { x: number; z: number };
   clawDirection: { x: number; z: number };
   toys: SceneToy[];
   collection: ClawCollectionModel | null;
+  cabinetTheme: CabinetTheme;
   caughtSlotIndex: number | null;
   roundActive: boolean;
   setGameState: (gameState: GameState) => void;
@@ -32,6 +39,16 @@ type ClawGameStore = {
   resetSession: () => void;
 };
 
+const DEFAULT_THEME: CabinetTheme = {
+  bodyColor: DEFAULT_CABINET_BODY_COLOR,
+  accentColor: DEFAULT_CABINET_ACCENT_COLOR,
+};
+
+function spawnYaw(slotIndex: number): number {
+  const wobble = ((slotIndex * 47) % 21) - 10;
+  return (wobble * Math.PI) / 180;
+}
+
 function toysFromCabinet(cabinet: ClawCabinetState): SceneToy[] {
   return cabinet.slots
     .filter((slot) => !slot.caught)
@@ -43,9 +60,7 @@ function toysFromCabinet(cabinet: ClawCabinetState): SceneToy[] {
           id: slot.slotIndex,
           dollId: slot.dollId,
           position: [layout[0], layout[1], layout[2]],
-          rotation: (cabinet.collection.builtin || cabinet.collection.modelExt === 'fbx'
-            ? [-Math.PI / 2, 0, 0]
-            : [0, 0, 0]) as [number, number, number],
+          rotation: [0, spawnYaw(slot.slotIndex), 0] as [number, number, number],
           doll: slot.doll,
         },
       ];
@@ -63,6 +78,7 @@ function createClawStore() {
   clawDirection: { x: 0, z: 0 },
   toys: [],
   collection: null,
+  cabinetTheme: DEFAULT_THEME,
   caughtSlotIndex: null,
   roundActive: false,
 
@@ -96,8 +112,12 @@ function createClawStore() {
 
   syncCabinet: (cabinet) =>
     set((state) => {
-      if (state.roundActive) return state;
-      return { toys: toysFromCabinet(cabinet), collection: cabinet.collection };
+      const cabinetTheme = {
+        bodyColor: cabinet.bodyColor || DEFAULT_CABINET_BODY_COLOR,
+        accentColor: cabinet.accentColor || DEFAULT_CABINET_ACCENT_COLOR,
+      };
+      if (state.roundActive) return { cabinetTheme, collection: cabinet.collection };
+      return { toys: toysFromCabinet(cabinet), collection: cabinet.collection, cabinetTheme };
     }),
 
   beginRound: () =>
@@ -139,6 +159,7 @@ function createClawStore() {
       clawDirection: { x: 0, z: 0 },
       toys: [],
       collection: null,
+      cabinetTheme: DEFAULT_THEME,
       caughtSlotIndex: null,
       roundActive: false,
     }),

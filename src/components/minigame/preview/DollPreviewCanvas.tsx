@@ -26,7 +26,7 @@ function RotatingDoll({
   });
 
   return (
-    <group ref={group} rotation={collection.builtin || collection.modelExt === 'fbx' ? [-Math.PI / 2, 0, 0] : [0, 0, 0]}>
+    <group ref={group}>
       <DollModel collection={collection} doll={doll} silhouette={silhouette} />
     </group>
   );
@@ -49,7 +49,7 @@ export default function DollPreviewCanvas({
     <Canvas
       className="minigame-preview-canvas"
       dpr={[1, 1.5]}
-      camera={{ position: [0, 0.35, 2.1], fov: 40 }}
+      camera={{ position: [0, 0.42, 3.45], fov: 40 }}
       frameloop="always"
       gl={{ preserveDrawingBuffer: true, antialias: true }}
     >

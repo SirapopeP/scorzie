@@ -1,6 +1,8 @@
 'use client';
 
 import { useBox } from '@react-three/cannon';
+import { useCallback, useState } from 'react';
+import type { DollCollider } from '@/lib/claw/collider';
 import type { DollDefinition } from '@/lib/claw/dolls';
 import type { ClawCollectionModel } from '@/lib/claw/types';
 import { COLLISION_GROUP } from '../game/config';
@@ -12,6 +14,20 @@ const TOY_PHYSICS = {
   linearDamping: 0.6,
   angularDamping: 0.8,
 };
+
+function colliderArgsFor(collection: ClawCollectionModel, measured?: DollCollider | null): [number, number, number] {
+  if (collection.builtin) return [0.8, 0.8, 0.8];
+  const collider = measured ?? collection.collider;
+  if (collider.shape === 'box') {
+    return [collider.args[0] ?? 0.8, collider.args[1] ?? 0.8, collider.args[2] ?? 0.8];
+  }
+  const diameter = (collider.args[0] ?? 0.4) * 2;
+  return [diameter, diameter, diameter];
+}
+
+function sameArgs(left: [number, number, number], right: [number, number, number]): boolean {
+  return left[0] === right[0] && left[1] === right[1] && left[2] === right[2];
+}
 
 export default function ToyDoll({
   id,
@@ -26,11 +42,48 @@ export default function ToyDoll({
   doll: DollDefinition;
   collection: ClawCollectionModel;
 }) {
-  const colliderArgs =
-    collection.collider.shape === 'box'
-      ? (collection.collider.args as [number, number, number])
-      : ([0.8, 0.8, 0.8] as [number, number, number]);
+  const [measured, setMeasured] = useState<DollCollider | null>(null);
+  const colliderArgs = colliderArgsFor(collection, measured);
 
+  const onCollider = useCallback((collider: DollCollider) => {
+    setMeasured((current) => {
+      const nextArgs = colliderArgsFor(collection, collider);
+      const currentArgs = colliderArgsFor(collection, current);
+      return sameArgs(nextArgs, currentArgs) ? current : collider;
+    });
+  }, [collection]);
+
+  return (
+    <ToyBody
+      key={colliderArgs.join('x')}
+      id={id}
+      position={position}
+      rotation={rotation}
+      doll={doll}
+      collection={collection}
+      colliderArgs={colliderArgs}
+      onCollider={onCollider}
+    />
+  );
+}
+
+function ToyBody({
+  id,
+  position,
+  rotation,
+  doll,
+  collection,
+  colliderArgs,
+  onCollider,
+}: {
+  id: number;
+  position: [number, number, number];
+  rotation: [number, number, number];
+  doll: DollDefinition;
+  collection: ClawCollectionModel;
+  colliderArgs: [number, number, number];
+  onCollider: (collider: DollCollider) => void;
+}) {
   const [ref] = useBox(() => ({
     ...TOY_PHYSICS,
     args: colliderArgs,
@@ -46,7 +99,7 @@ export default function ToyDoll({
         <boxGeometry args={colliderArgs} />
         <meshBasicMaterial wireframe color="green" />
       </mesh>
-      <DollModel collection={collection} doll={doll} />
+      <DollModel collection={collection} doll={doll} onCollider={onCollider} />
     </group>
   );
 }
