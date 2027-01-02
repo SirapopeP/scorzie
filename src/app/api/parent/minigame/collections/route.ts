@@ -5,6 +5,7 @@ import { revalidateAppPaths } from '@/lib/revalidate-app';
 import { createCollectionFromUpload, replaceCollectionModel } from '@/lib/claw/admin';
 import { CLAW_MODEL_MAX_BYTES } from '@/lib/claw/constants';
 import type { DollCollider } from '@/lib/claw/collider';
+import { normalizeDollFit, type DollFit } from '@/lib/claw/fit';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,6 +16,15 @@ function parseCollider(raw: FormDataEntryValue | null): Partial<DollCollider> | 
   } catch {
     throw new Error('Invalid collider data');
   }
+}
+
+function parseFit(form: FormData): DollFit {
+  return normalizeDollFit({
+    sizeScale: Number(form.get('sizeScale') ?? 1),
+    rotX: Number(form.get('rotX') ?? 0),
+    rotY: Number(form.get('rotY') ?? 0),
+    rotZ: Number(form.get('rotZ') ?? 0),
+  });
 }
 
 async function readUpload(form: FormData) {
@@ -33,6 +43,7 @@ async function readUpload(form: FormData) {
     nameTh: String(form.get('nameTh') ?? ''),
     collectionId: String(form.get('collectionId') ?? ''),
     collider: parseCollider(form.get('collider')),
+    fit: parseFit(form),
   };
 }
 
@@ -51,7 +62,14 @@ export async function POST(request: Request) {
 
     if (upload.collectionId) {
       const collection = await prisma.$transaction((tx) =>
-        replaceCollectionModel(tx, upload.collectionId, upload.filename, upload.bytes, upload.collider),
+        replaceCollectionModel(
+          tx,
+          upload.collectionId,
+          upload.filename,
+          upload.bytes,
+          upload.collider,
+          upload.fit,
+        ),
       );
       revalidateAppPaths();
       return NextResponse.json({ id: collection.id });
@@ -64,6 +82,7 @@ export async function POST(request: Request) {
         filename: upload.filename,
         bytes: upload.bytes,
         collider: upload.collider,
+        fit: upload.fit,
         createdById: session.id,
       }),
     );

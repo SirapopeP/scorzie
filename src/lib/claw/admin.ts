@@ -8,7 +8,15 @@ import {
 } from './constants';
 import { normalizeCollider, TEDDY_COLLIDER, type DollCollider } from './collider';
 import { generateCollectionVariants } from './dolls';
+import { DEFAULT_DOLL_FIT, normalizeDollFit, type DollFit } from './fit';
+import { clearExpiredCabinetLocks } from './lock';
 import { detectModelFile, saveUploadedModel } from './models';
+import {
+  DEFAULT_CABINET_ACCENT_COLOR,
+  DEFAULT_CABINET_BODY_COLOR,
+  normalizeHexColor,
+  requireHexColor,
+} from './theme';
 import type { AdminCabinetRow, AdminCollectionRow } from './types';
 
 type AdminDb = Prisma.TransactionClient;
@@ -105,6 +113,7 @@ export async function listAdminCollections(db: AdminDb): Promise<AdminCollection
       cabinetCount: collection._count.cabinets,
       variantCount: collection._count.variants,
       collection: toCollectionModel(collection),
+      fit: toCollectionModel(collection).fit,
       previewDoll: preview
         ? {
             id: preview.id,
@@ -133,11 +142,13 @@ export async function listAdminCollections(db: AdminDb): Promise<AdminCollection
   return rows;
 }
 
-export async function listAdminCabinets(db: AdminDb): Promise<AdminCabinetRow[]> {
+export async function listAdminCabinets(db: AdminDb, now: Date = new Date()): Promise<AdminCabinetRow[]> {
+  await clearExpiredCabinetLocks(db, now);
   const cabinets = await db.clawCabinet.findMany({
     where: { archived: false },
     include: {
       collection: true,
+      lock: { include: { user: { select: { name: true } } } },
       _count: { select: { plays: true } },
     },
     orderBy: [{ displayOrder: 'asc' }, { nameEn: 'asc' }],
@@ -150,6 +161,7 @@ export async function listAdminCabinets(db: AdminDb): Promise<AdminCabinetRow[]>
     const catchCount = await db.dollCatch.count({
       where: { play: { cabinetId: cabinet.id } },
     });
+    const lock = cabinet.lock && cabinet.lock.expiresAt.getTime() > now.getTime() ? cabinet.lock : null;
     rows.push({
       id: cabinet.id,
       nameEn: cabinet.nameEn,
@@ -165,6 +177,9 @@ export async function listAdminCabinets(db: AdminDb): Promise<AdminCabinetRow[]>
       playCount: cabinet._count.plays,
       catchCount,
       hasModel: collectionHasPlayableModel(cabinet.collection) && !cabinet.collection.archived,
+      bodyColor: normalizeHexColor(cabinet.bodyColor, DEFAULT_CABINET_BODY_COLOR),
+      accentColor: normalizeHexColor(cabinet.accentColor, DEFAULT_CABINET_ACCENT_COLOR),
+      occupiedByName: lock?.user.name ?? null,
     });
   }
   return rows;
@@ -178,6 +193,7 @@ export async function createCollectionFromUpload(
     filename: string;
     bytes: Buffer;
     collider?: Partial<DollCollider> | null;
+    fit?: Partial<DollFit> | null;
     createdById: string;
   },
 ) {
@@ -187,6 +203,7 @@ export async function createCollectionFromUpload(
   const id = crypto.randomUUID();
   const slug = await uniqueSlug(db, slugify(nameEn));
   const collider = normalizeCollider(input.collider, false);
+  const fit = normalizeDollFit(input.fit ?? DEFAULT_DOLL_FIT);
 
   saveUploadedModel(id, detected.ext, input.bytes);
 
@@ -200,6 +217,10 @@ export async function createCollectionFromUpload(
       modelExt: detected.ext,
       modelBytes: input.bytes.length,
       colliderJson: JSON.stringify(collider),
+      sizeScale: fit.sizeScale,
+      rotX: fit.rotX,
+      rotY: fit.rotY,
+      rotZ: fit.rotZ,
       createdById: input.createdById,
     },
   });
@@ -232,6 +253,7 @@ export async function replaceCollectionModel(
   filename: string,
   bytes: Buffer,
   collider?: Partial<DollCollider> | null,
+  fit?: Partial<DollFit> | null,
 ) {
   const collection = await db.dollCollection.findUnique({ where: { id: collectionId } });
   if (!collection || collection.archived) throw new Error('Collection not found');
@@ -242,6 +264,7 @@ export async function replaceCollectionModel(
   const detected = detectModelFile(filename, bytes);
   saveUploadedModel(collectionId, detected.ext, bytes);
   const nextCollider = normalizeCollider(collider, false);
+  const nextFit = normalizeDollFit(fit ?? DEFAULT_DOLL_FIT);
 
   return db.dollCollection.update({
     where: { id: collectionId },
@@ -250,6 +273,36 @@ export async function replaceCollectionModel(
       modelExt: detected.ext,
       modelBytes: bytes.length,
       colliderJson: JSON.stringify(nextCollider),
+      sizeScale: nextFit.sizeScale,
+      rotX: nextFit.rotX,
+      rotY: nextFit.rotY,
+      rotZ: nextFit.rotZ,
+    },
+  });
+}
+
+export async function updateCollectionFit(
+  db: AdminDb,
+  collectionId: string,
+  input: Partial<DollFit> & { collider?: Partial<DollCollider> | null },
+) {
+  const collection = await db.dollCollection.findUnique({ where: { id: collectionId } });
+  if (!collection || collection.archived) throw new Error('Collection not found');
+  if (collection.id === TEDDY_COLLECTION_ID) {
+    throw new Error('The built-in teddy model cannot be replaced');
+  }
+
+  const fit = normalizeDollFit(input);
+  const collider = input.collider ? normalizeCollider(input.collider, false) : undefined;
+
+  return db.dollCollection.update({
+    where: { id: collectionId },
+    data: {
+      sizeScale: fit.sizeScale,
+      rotX: fit.rotX,
+      rotY: fit.rotY,
+      rotZ: fit.rotZ,
+      ...(collider ? { colliderJson: JSON.stringify(collider) } : {}),
     },
   });
 }
@@ -287,6 +340,8 @@ export async function createCabinet(
     playCost: number;
     isOpen: boolean;
     displayOrder?: number;
+    bodyColor?: string;
+    accentColor?: string;
   },
 ) {
   const collection = await db.dollCollection.findUnique({ where: { id: input.collectionId } });
@@ -313,6 +368,12 @@ export async function createCabinet(
       playCost: requirePlayCost(input.playCost),
       isOpen,
       displayOrder: Number.isInteger(input.displayOrder) ? input.displayOrder! : 0,
+      bodyColor: input.bodyColor
+        ? requireHexColor(input.bodyColor, 'Cabinet color')
+        : DEFAULT_CABINET_BODY_COLOR,
+      accentColor: input.accentColor
+        ? requireHexColor(input.accentColor, 'Accent color')
+        : DEFAULT_CABINET_ACCENT_COLOR,
     },
   });
 
@@ -330,6 +391,8 @@ export async function updateCabinet(
     playCost: number;
     isOpen: boolean;
     displayOrder?: number;
+    bodyColor?: string;
+    accentColor?: string;
   },
 ) {
   const cabinet = await db.clawCabinet.findUnique({
@@ -356,6 +419,12 @@ export async function updateCabinet(
       playCost: requirePlayCost(input.playCost),
       isOpen,
       displayOrder: Number.isInteger(input.displayOrder) ? input.displayOrder! : cabinet.displayOrder,
+      bodyColor: input.bodyColor
+        ? requireHexColor(input.bodyColor, 'Cabinet color')
+        : cabinet.bodyColor,
+      accentColor: input.accentColor
+        ? requireHexColor(input.accentColor, 'Accent color')
+        : cabinet.accentColor,
     },
   });
 

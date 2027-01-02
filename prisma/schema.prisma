@@ -31,6 +31,7 @@ model User {
   clawPlays           ClawPlay[]
   dollCatches         DollCatch[]
   dollCollections     DollCollection[]
+  cabinetLocks        ClawCabinetLock[]
   timePool            TimePool?
   pushSubscriptions   PushSubscription[]
 }
@@ -183,6 +184,10 @@ model DollCollection {
   modelExt     String? // glb | fbx
   modelBytes   Int      @default(0)
   colliderJson String?
+  sizeScale    Float    @default(1)
+  rotX         Int      @default(0)
+  rotY         Int      @default(0)
+  rotZ         Int      @default(0)
   archived     Boolean  @default(false)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -229,12 +234,28 @@ model ClawCabinet {
   isOpen       Boolean        @default(true)
   displayOrder Int            @default(0)
   archived     Boolean        @default(false)
+  bodyColor    String         @default("#ff8fa3")
+  accentColor  String         @default("#ffd166")
 
   slots ClawCabinetSlot[]
   plays ClawPlay[]
+  lock  ClawCabinetLock?
 
   @@index([archived, isOpen, displayOrder])
   @@index([collectionId])
+}
+
+model ClawCabinetLock {
+  cabinetId   String      @id
+  cabinet     ClawCabinet @relation(fields: [cabinetId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId      String
+  token       String
+  heartbeatAt DateTime
+  expiresAt   DateTime
+
+  @@index([userId])
+  @@index([expiresAt])
 }
 
 model ClawCabinetSlot {

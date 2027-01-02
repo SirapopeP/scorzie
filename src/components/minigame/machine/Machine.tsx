@@ -1,13 +1,13 @@
 'use client';
 
 import { useBox } from '@react-three/cannon';
+import { playfieldColorFromBody } from '@/lib/claw/theme';
 import { CABINET, COLLISION_GROUP } from '../game/config';
+import { useClawStore } from '../game/store';
 import { cabinetFloorColliders, type FloorCollider } from './floorColliders';
 import PrizeChute from './PrizeChute';
 
-const PINK = '#ff8fa3';
 const WHITE = '#ffffff';
-const YELLOW = '#ffd166';
 
 const PILLARS: Array<[number, number]> = [
   [-CABINET.pillarOffset, CABINET.pillarOffset],
@@ -43,6 +43,9 @@ function FloorCollider({ collider }: { collider: FloorCollider }) {
 }
 
 export default function Machine() {
+  const bodyColor = useClawStore((state) => state.cabinetTheme.bodyColor);
+  const accentColor = useClawStore((state) => state.cabinetTheme.accentColor);
+  const playfieldColor = playfieldColorFromBody(bodyColor);
   const baseArgs: [number, number, number] = [CABINET.width, CABINET.baseHeight, CABINET.depth];
   const floorColliders = cabinetFloorColliders();
 
@@ -65,12 +68,12 @@ export default function Machine() {
 
       <mesh position={[0, CABINET.baseCenterY, 0]} castShadow receiveShadow>
         <boxGeometry args={baseArgs} />
-        <meshStandardMaterial color={PINK} roughness={0.7} />
+        <meshStandardMaterial color={bodyColor} roughness={0.7} />
       </mesh>
 
       <mesh position={[0, CABINET.playfieldY, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
         <planeGeometry args={[CABINET.playfieldSize, CABINET.playfieldSize]} />
-        <meshStandardMaterial color="#ffc2d1" roughness={1} />
+        <meshStandardMaterial color={playfieldColor} roughness={1} />
       </mesh>
 
       <PrizeChute />
@@ -98,7 +101,7 @@ export default function Machine() {
       <group position={[0, 3, 3.7]} rotation={[-0.2, 0, 0]}>
         <mesh castShadow receiveShadow>
           <boxGeometry args={[4, 1.5, 1]} />
-          <meshStandardMaterial color={PINK} roughness={0.6} />
+          <meshStandardMaterial color={bodyColor} roughness={0.6} />
         </mesh>
         <mesh position={[-1, 0.76, 0]}>
           <cylinderGeometry args={[0.3, 0.4, 0.2]} />
@@ -128,7 +131,7 @@ export default function Machine() {
 
       <mesh position={[0, 9, 0]} castShadow>
         <boxGeometry args={[7.4, 1.2, 7.4]} />
-        <meshStandardMaterial color={PINK} roughness={0.5} />
+        <meshStandardMaterial color={bodyColor} roughness={0.5} />
       </mesh>
       <mesh position={[0, 9, 3.72]}>
         <boxGeometry args={[5, 0.8, 0.1]} />
@@ -136,7 +139,7 @@ export default function Machine() {
       </mesh>
       <mesh position={[0, 9, 3.78]}>
         <planeGeometry args={[4.8, 0.6]} />
-        <meshBasicMaterial color={YELLOW} />
+        <meshBasicMaterial color={accentColor} />
       </mesh>
       <mesh position={[0, 9.6, 0]} castShadow>
         <cylinderGeometry args={[3, 3.5, 0.5, 32]} />

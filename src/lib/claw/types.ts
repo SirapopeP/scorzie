@@ -1,5 +1,6 @@
 import type { DollCollider } from './collider';
 import type { DollDefinition, DollRarity } from './dolls';
+import type { DollFit } from './fit';
 
 export type ClawCabinetSlotState = {
   slotIndex: number;
@@ -16,6 +17,7 @@ export type ClawCollectionModel = {
   modelExt: 'fbx' | 'glb';
   builtin: boolean;
   collider: DollCollider;
+  fit: DollFit;
 };
 
 export type ClawCabinetState = {
@@ -30,6 +32,8 @@ export type ClawCabinetState = {
   resetsAt: string;
   remainingCount: number;
   slots: ClawCabinetSlotState[];
+  bodyColor: string;
+  accentColor: string;
 };
 
 export type ClawCabinetCard = {
@@ -43,6 +47,10 @@ export type ClawCabinetCard = {
   catalogSize: number;
   collection: ClawCollectionModel;
   previewDoll: DollDefinition;
+  bodyColor: string;
+  accentColor: string;
+  occupiedByName: string | null;
+  occupiedByYou: boolean;
 };
 
 export type CaughtDollResult = {
@@ -118,6 +126,7 @@ export type AdminCollectionRow = {
   variantCount: number;
   collection: ClawCollectionModel;
   previewDoll: DollDefinition;
+  fit: DollFit;
 };
 
 export type AdminCabinetRow = {
@@ -135,4 +144,7 @@ export type AdminCabinetRow = {
   playCount: number;
   catchCount: number;
   hasModel: boolean;
+  bodyColor: string;
+  accentColor: string;
+  occupiedByName: string | null;
 };

@@ -11,7 +11,11 @@ import {
   listAdminCollections,
   renameCollection,
   updateCabinet,
+  updateCollectionFit,
 } from './claw/admin';
+import { forceReleaseCabinetLock } from './claw/lock';
+import type { DollCollider } from './claw/collider';
+import type { DollFit } from './claw/fit';
 import type { AdminCabinetRow, AdminCollectionRow } from './claw/types';
 
 export async function getAdminMinigameState(): Promise<{
@@ -48,6 +52,8 @@ export async function createClawCabinet(input: {
   playCost: number;
   isOpen: boolean;
   displayOrder?: number;
+  bodyColor?: string;
+  accentColor?: string;
 }): Promise<void> {
   await requireParent();
   await prisma.$transaction((tx) => createCabinet(tx, input));
@@ -63,6 +69,8 @@ export async function updateClawCabinet(
     playCost: number;
     isOpen: boolean;
     displayOrder?: number;
+    bodyColor?: string;
+    accentColor?: string;
   },
 ): Promise<void> {
   await requireParent();
@@ -73,5 +81,21 @@ export async function updateClawCabinet(
 export async function archiveClawCabinet(cabinetId: string): Promise<void> {
   await requireParent();
   await prisma.$transaction((tx) => archiveCabinet(tx, cabinetId));
+  revalidateApp();
+}
+
+export async function saveDollCollectionFit(
+  collectionId: string,
+  fit: DollFit,
+  collider?: Partial<DollCollider> | null,
+): Promise<void> {
+  await requireParent();
+  await prisma.$transaction((tx) => updateCollectionFit(tx, collectionId, { ...fit, collider }));
+  revalidateApp();
+}
+
+export async function forceReleaseClawCabinet(cabinetId: string): Promise<void> {
+  await requireParent();
+  await prisma.$transaction((tx) => forceReleaseCabinetLock(tx, cabinetId));
   revalidateApp();
 }

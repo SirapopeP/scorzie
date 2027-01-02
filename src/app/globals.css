@@ -2594,6 +2594,59 @@ html.dark[data-theme='lavender-berry'] .balance-hero {
   background: #15202b;
 }
 
+.minigame-admin-preview {
+  height: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+}
+
+.minigame-admin-preview .minigame-preview-canvas,
+.minigame-admin-preview .minigame-preview-fallback {
+  height: 240px;
+}
+
+.minigame-fit-controls,
+.minigame-color-fields,
+.minigame-fit-row,
+.minigame-swatches {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.minigame-fit-controls,
+.minigame-color-fields {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.minigame-swatch {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 2px solid rgba(33, 37, 41, 0.35);
+  cursor: pointer;
+}
+
+.minigame-swatch.is-selected {
+  border-color: var(--text-primary);
+}
+
+.minigame-cabinet-card.is-occupied {
+  opacity: 0.78;
+}
+
+.minigame-occupied-panel {
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  max-width: 32rem;
+}
+
 .minigame-catch-modal .minigame-doll-preview-3d {
   height: 220px;
   margin-bottom: 0.85rem;

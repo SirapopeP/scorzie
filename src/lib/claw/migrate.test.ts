@@ -86,10 +86,15 @@ describe('claw multi-cabinet migration', { concurrency: 1 }, () => {
 
     const migrated = new Database(dbPath, { readonly: true });
     const collection = migrated
-      .prepare(`SELECT id, modelKind FROM DollCollection WHERE id = ?`)
-      .get(TEDDY_COLLECTION_ID) as { id: string; modelKind: string };
+      .prepare(`SELECT id, modelKind, sizeScale FROM DollCollection WHERE id = ?`)
+      .get(TEDDY_COLLECTION_ID) as { id: string; modelKind: string; sizeScale: number };
     assert.equal(collection.id, TEDDY_COLLECTION_ID);
     assert.equal(collection.modelKind, 'BUILTIN_TEDDY');
+    assert.equal(collection.sizeScale, 1);
+    const lockTable = migrated
+      .prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ClawCabinetLock'`)
+      .get() as { name: string } | undefined;
+    assert.equal(lockTable?.name, 'ClawCabinetLock');
 
     const variants = migrated
       .prepare(`SELECT id FROM DollVariant WHERE collectionId = ?`)
