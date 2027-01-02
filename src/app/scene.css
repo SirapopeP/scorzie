@@ -442,6 +442,46 @@ html.dark[data-theme='sunny-marigold'] {
 .scene-pine-near polygon { fill: var(--scene-tree); }
 .scene-pine-mid polygon { fill: var(--scene-tree-mid); }
 .scene-pine-far polygon { fill: var(--scene-tree-far); }
+.scene-round-tree.scene-pine-near circle { fill: var(--scene-tree); }
+.scene-round-tree.scene-pine-mid circle { fill: var(--scene-tree-mid); }
+.scene-round-tree.scene-pine-far circle { fill: var(--scene-tree-far); }
+
+.scene-house-wall { fill: color-mix(in srgb, var(--scene-cloud) 62%, var(--scene-shore)); }
+.scene-house-roof { fill: var(--scene-mtn-near); }
+.scene-house-chimney { fill: var(--scene-shore); }
+.scene-house-door { fill: var(--scene-trunk); }
+.scene-house-window { fill: var(--scene-sun); }
+.scene-smoke { fill: var(--scene-cloud); }
+.scene-fence rect { fill: var(--scene-trunk); }
+.scene-wheel-stand { fill: var(--scene-mtn-near); }
+.scene-wheel-rim,
+.scene-wheel-spoke {
+  fill: none;
+  stroke: var(--scene-mtn-near);
+  stroke-width: 3;
+}
+.scene-wheel-hub { fill: var(--scene-sun); }
+.scene-wheel-cabin { fill: color-mix(in srgb, var(--scene-sun) 70%, var(--scene-cloud)); }
+.scene-fair-tents { fill: var(--scene-mtn-near); }
+.scene-ripple { fill: none; stroke: var(--scene-shimmer); stroke-width: 3; }
+
+.scene-house-wall,
+.scene-house-roof,
+.scene-house-chimney,
+.scene-house-door,
+.scene-house-window,
+.scene-smoke,
+.scene-fence rect,
+.scene-wheel-stand,
+.scene-wheel-rim,
+.scene-wheel-spoke,
+.scene-wheel-hub,
+.scene-wheel-cabin,
+.scene-fair-tents,
+.scene-ripple,
+.scene-round-tree circle {
+  transition: fill 420ms ease, stroke 420ms ease, opacity 420ms ease;
+}
 
 .scene-stars,
 .scene-moon {
@@ -458,6 +498,118 @@ html.dark .scene-moon {
 html[data-mode='dark'] .scene-sun-disc,
 html.dark .scene-sun-disc {
   opacity: 0;
+}
+
+/* Minigame is always a night scene, including light mode. Scope to the stage so crossfades stay intact. */
+.scene-stage[data-scene-art='minigame'] .scene-stars,
+.scene-stage[data-scene-art='minigame'] .scene-moon {
+  opacity: 1;
+}
+
+.scene-stage[data-scene-art='minigame'] .scene-sun-disc {
+  opacity: 0;
+}
+
+html[data-theme='sky-cloud'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #2a4560;
+  --scene-sky-mid: #3d5a74;
+  --scene-sky-bottom: #5a6e82;
+  --scene-sun-glow: rgba(180, 210, 240, 0.2);
+  --scene-mtn-far: #3a5468;
+  --scene-mtn-mid: #2e4456;
+  --scene-mtn-near: #243848;
+  --scene-tree: #1a2c38;
+  --scene-tree-mid: #223644;
+  --scene-tree-far: #2c4452;
+  --scene-cloud: rgba(90, 112, 132, 0.5);
+  --scene-star: #f4f8fc;
+  --scene-moon: #e7eef6;
+  --scene-moon-crater: #c5d0dc;
+}
+
+html[data-theme='mint-matcha'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #2a4036;
+  --scene-sky-mid: #3a5448;
+  --scene-sky-bottom: #52685c;
+  --scene-sun-glow: rgba(170, 210, 180, 0.18);
+  --scene-mtn-far: #3a5448;
+  --scene-mtn-mid: #2e443a;
+  --scene-mtn-near: #24382e;
+  --scene-tree: #1a2c24;
+  --scene-tree-mid: #22362c;
+  --scene-tree-far: #2c4438;
+  --scene-cloud: rgba(86, 112, 98, 0.5);
+  --scene-star: #f3f8f4;
+  --scene-moon: #e4f0e6;
+  --scene-moon-crater: #c3d4c6;
+}
+
+html[data-theme='warm-peach'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #3a2a26;
+  --scene-sky-mid: #4e3832;
+  --scene-sky-bottom: #6a4c44;
+  --scene-sun-glow: rgba(232, 170, 140, 0.18);
+  --scene-mtn-far: #5a4038;
+  --scene-mtn-mid: #4a342e;
+  --scene-mtn-near: #3a2824;
+  --scene-tree: #2a1c18;
+  --scene-tree-mid: #342420;
+  --scene-tree-far: #42302a;
+  --scene-cloud: rgba(120, 88, 78, 0.48);
+  --scene-star: #fbf4ef;
+  --scene-moon: #f3e6dc;
+  --scene-moon-crater: #d4c2b4;
+}
+
+html[data-theme='lavender-berry'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #2c2840;
+  --scene-sky-mid: #3c3654;
+  --scene-sky-bottom: #524c6c;
+  --scene-sun-glow: rgba(190, 176, 232, 0.18);
+  --scene-mtn-far: #443c5c;
+  --scene-mtn-mid: #36304c;
+  --scene-mtn-near: #2a263c;
+  --scene-tree: #1e1a2c;
+  --scene-tree-mid: #262238;
+  --scene-tree-far: #322c46;
+  --scene-cloud: rgba(96, 86, 122, 0.5);
+  --scene-star: #f7f4fb;
+  --scene-moon: #ece6f6;
+  --scene-moon-crater: #ccc4dc;
+}
+
+html[data-theme='ocean-teal'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #243c3c;
+  --scene-sky-mid: #345050;
+  --scene-sky-bottom: #4a6664;
+  --scene-sun-glow: rgba(140, 206, 200, 0.18);
+  --scene-mtn-far: #345250;
+  --scene-mtn-mid: #2a4442;
+  --scene-mtn-near: #203634;
+  --scene-tree: #182826;
+  --scene-tree-mid: #1e322f;
+  --scene-tree-far: #28403e;
+  --scene-cloud: rgba(74, 106, 104, 0.5);
+  --scene-star: #f2f8f7;
+  --scene-moon: #e4f2f0;
+  --scene-moon-crater: #c0d4d2;
+}
+
+html[data-theme='sunny-marigold'][data-mode='light'] .scene-stage[data-scene-art='minigame'] {
+  --scene-sky-top: #2c3044;
+  --scene-sky-mid: #3c4058;
+  --scene-sky-bottom: #54586e;
+  --scene-sun-glow: rgba(176, 186, 224, 0.18);
+  --scene-mtn-far: #3c4258;
+  --scene-mtn-mid: #30364a;
+  --scene-mtn-near: #262a3c;
+  --scene-tree: #1c2030;
+  --scene-tree-mid: #242838;
+  --scene-tree-far: #2e3448;
+  --scene-cloud: rgba(88, 94, 118, 0.5);
+  --scene-star: #f7f5f0;
+  --scene-moon: #eceaf4;
+  --scene-moon-crater: #ccc8d8;
 }
 
 .scene-layer-sun {
@@ -566,6 +718,34 @@ html.dark .scene-sun-disc {
   50% { opacity: 0.4; transform: translate3d(14px, 0, 0); }
 }
 
+.scene-ripple-a { animation: scene-ripple 6.8s ease-in-out infinite; }
+.scene-ripple-b { animation: scene-ripple 8.2s ease-in-out infinite; animation-delay: 1.4s; }
+.scene-ripple-c { animation: scene-ripple 7.4s ease-in-out infinite; animation-delay: 2.4s; }
+
+@keyframes scene-ripple {
+  0%, 100% { opacity: 0.12; transform: translate3d(0, 0, 0); }
+  50% { opacity: 0.32; transform: translate3d(10px, 0, 0); }
+}
+
+.scene-smoke-a { animation: scene-smoke 5.4s ease-out infinite; }
+.scene-smoke-b { animation: scene-smoke 6.2s ease-out infinite; animation-delay: 1.2s; }
+.scene-smoke-c { animation: scene-smoke 7s ease-out infinite; animation-delay: 2.1s; }
+
+@keyframes scene-smoke {
+  0% { transform: translate3d(0, 6px, 0) scale(0.7); opacity: 0; }
+  22% { opacity: 0.38; }
+  100% { transform: translate3d(12px, -34px, 0) scale(1.25); opacity: 0; }
+}
+
+.scene-twinkle-a { animation: scene-twinkle 2.8s ease-in-out infinite; }
+.scene-twinkle-b { animation: scene-twinkle 3.4s ease-in-out infinite; animation-delay: 0.7s; }
+.scene-twinkle-c { animation: scene-twinkle 3.1s ease-in-out infinite; animation-delay: 1.3s; }
+
+@keyframes scene-twinkle {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.95; }
+}
+
 .scene-background.is-paused .scene-sun-rise,
 .scene-background.is-paused .scene-drift-a,
 .scene-background.is-paused .scene-drift-b,
@@ -575,7 +755,16 @@ html.dark .scene-sun-disc {
 .scene-background.is-paused .scene-flight-c,
 .scene-background.is-paused .scene-shimmer-a,
 .scene-background.is-paused .scene-shimmer-b,
-.scene-background.is-paused .scene-shimmer-c {
+.scene-background.is-paused .scene-shimmer-c,
+.scene-background.is-paused .scene-ripple-a,
+.scene-background.is-paused .scene-ripple-b,
+.scene-background.is-paused .scene-ripple-c,
+.scene-background.is-paused .scene-smoke-a,
+.scene-background.is-paused .scene-smoke-b,
+.scene-background.is-paused .scene-smoke-c,
+.scene-background.is-paused .scene-twinkle-a,
+.scene-background.is-paused .scene-twinkle-b,
+.scene-background.is-paused .scene-twinkle-c {
   animation-play-state: paused;
 }
 
@@ -629,8 +818,21 @@ html[data-has-scene='true'] .app-loading-copy {
   .scene-flight-c,
   .scene-shimmer-a,
   .scene-shimmer-b,
-  .scene-shimmer-c {
+  .scene-shimmer-c,
+  .scene-ripple-a,
+  .scene-ripple-b,
+  .scene-ripple-c,
+  .scene-smoke-a,
+  .scene-smoke-b,
+  .scene-smoke-c,
+  .scene-twinkle-a,
+  .scene-twinkle-b,
+  .scene-twinkle-c {
     animation: none;
+  }
+
+  .scene-smoke {
+    opacity: 0.28;
   }
 
   .scene-layer-sun,
