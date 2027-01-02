@@ -114,6 +114,10 @@ const ERROR_KEY_BY_MESSAGE: Record<string, keyof Dictionary['errors']> = {
   'Trade request not found': 'tradeNotFound',
   'This trade is already resolved': 'tradeAlreadyResolved',
   'You do not own that doll': 'youDoNotOwnDoll',
+  'Invalid coupon audience': 'invalidCouponAudience',
+  'Pick at least one family member for this coupon': 'couponAudienceMembersRequired',
+  'Coupon audience member not found': 'couponAudienceMemberNotFound',
+  'This coupon is not for you': 'couponNotForYou',
 };
 
 export function translateError(message: string, dictionary: Dictionary): string {

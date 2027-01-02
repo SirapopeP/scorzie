@@ -11,6 +11,7 @@ import BalanceHero from '@/components/BalanceHero';
 import TimePoolCard from '@/components/TimePoolCard';
 import TimeBonusBadge from '@/components/TimeBonusBadge';
 import CategoryBadge from '@/components/CategoryBadge';
+import CouponAudienceChip from '@/components/CouponAudienceChip';
 import type { TimePoolView } from '@/lib/time-pool';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
@@ -22,6 +23,11 @@ type Reward = {
   timeMinutes?: number;
   isActive: boolean;
   category?: { slug?: string; name: string } | null;
+  audience?: string | null;
+  audienceMembers?: Array<{
+    userId: string;
+    user?: { id?: string; name: string; avatarConfig?: string | null } | null;
+  }>;
 };
 type Transaction = {
   id: string;
@@ -228,6 +234,9 @@ export default function ChildDashboardClient({
                 <h3 style={{ fontSize: '1.25rem', marginBottom: '0.5rem' }}>{reward.title}</h3>
                 <div style={{ marginBottom: '0.5rem' }}>
                   <CategoryBadge category={reward.category} />
+                </div>
+                <div style={{ marginBottom: '0.5rem' }}>
+                  <CouponAudienceChip audience={reward.audience} members={reward.audienceMembers} />
                 </div>
                 <div style={{ color: 'var(--primary)', fontWeight: 'bold', marginBottom: '0.4rem' }}>{reward.pointsCost} {dict.common.pts}</div>
                 <div style={{ marginBottom: '1.1rem' }}>

@@ -1,10 +1,15 @@
 'use client';
 
 import { Suspense, useMemo, useState } from 'react';
-import { createReward, toggleRewardActive, rejectCouponProposal, updateReward } from '@/lib/actions';
+import { approveCouponProposal, createReward, toggleRewardActive, rejectCouponProposal, updateReward } from '@/lib/actions';
 import type { CategoryOption } from '@/lib/category-types';
 import CategoryBadge from '@/components/CategoryBadge';
 import CategorySelect from '@/components/CategorySelect';
+import CouponAudienceChip from '@/components/CouponAudienceChip';
+import CouponAudiencePicker, {
+  type CouponAudienceFamilyMember,
+  type CouponAudienceFormValue,
+} from '@/components/CouponAudiencePicker';
 import CouponProposalBoard, { type ChildCouponProposal } from '@/components/CouponProposalBoard';
 import CouponWalletBoard from '@/components/CouponWalletBoard';
 import Modal from '@/components/Modal';
@@ -41,6 +46,11 @@ type Reward = {
   proposedBy?: { name: string } | null;
   createdBy?: { name: string } | null;
   category?: { id: string; slug?: string; name: string; defaultPoints?: number } | null;
+  audience?: string | null;
+  audienceMembers?: Array<{
+    userId: string;
+    user?: { id: string; name: string; role?: string; avatarConfig?: string | null } | null;
+  }>;
 };
 
 type WalletRedemption = {
@@ -56,6 +66,8 @@ type RewardForm = {
   pointsCost: number;
   categoryId: string;
   timeMinutes: number;
+  audience: CouponAudienceFormValue['audience'];
+  audienceMemberIds: string[];
 };
 
 const emptyForm: RewardForm = {
@@ -63,7 +75,30 @@ const emptyForm: RewardForm = {
   pointsCost: 10,
   categoryId: '',
   timeMinutes: 0,
+  audience: 'ALL_CHILDREN',
+  audienceMemberIds: [],
 };
+
+function audienceFormFromReward(reward: Reward): CouponAudienceFormValue {
+  const audience =
+    reward.audience === 'ALL_CHILDREN' ||
+    reward.audience === 'ALL_PARENTS' ||
+    reward.audience === 'SPECIFIC' ||
+    reward.audience === 'EVERYONE'
+      ? reward.audience
+      : 'EVERYONE';
+  return {
+    audience,
+    audienceMemberIds: (reward.audienceMembers ?? []).map((member) => member.userId),
+  };
+}
+
+function defaultApprovalAudience(reward: Reward): CouponAudienceFormValue {
+  if (reward.proposedById) {
+    return { audience: 'SPECIFIC', audienceMemberIds: [reward.proposedById] };
+  }
+  return audienceFormFromReward(reward);
+}
 
 const PARENT_COUPON_TABS: CouponsTab[] = ['wallet', 'created'];
 const CHILD_COUPON_TABS: CouponsTab[] = ['wallet', 'propose'];
@@ -92,6 +127,7 @@ function CouponsPageContent({
   redemptions,
   categories,
   proposals = [],
+  familyMembers = [],
 }: {
   role: 'PARENT' | 'CHILD';
   currentUserId: string;
@@ -101,6 +137,7 @@ function CouponsPageContent({
   redemptions: WalletRedemption[];
   categories: CategoryOption[];
   proposals?: ChildCouponProposal[];
+  familyMembers?: CouponAudienceFamilyMember[];
 }) {
   const { dict, t, getErrorMessage } = useI18n();
   const refreshAfterMutation = useRefreshAfterMutation();
@@ -121,6 +158,11 @@ function CouponsPageContent({
   const [createForm, setCreateForm] = useState(emptyForm);
   const [editForm, setEditForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [approveAudience, setApproveAudience] = useState<CouponAudienceFormValue>({
+    audience: 'SPECIFIC',
+    audienceMemberIds: [],
+  });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -140,6 +182,7 @@ function CouponsPageContent({
   }, [createdRewards, rewards, role]);
   const proposedRewards = rewards.filter((reward) => isPendingCouponProposal(reward));
   const editingReward = rewards.find((reward) => reward.id === editingId) ?? null;
+  const approvingReward = rewards.find((reward) => reward.id === approvingId) ?? null;
   const selectedCreateCategory =
     categories.find((category) => category.id === createForm.categoryId) ?? null;
   const editCategories = categoriesForForm(categories, editingReward);
@@ -174,6 +217,8 @@ function CouponsPageContent({
         pointsCost: createForm.pointsCost,
         categoryId: createForm.categoryId || null,
         timeMinutes: createForm.timeMinutes,
+        audience: createForm.audience,
+        audienceMemberIds: createForm.audienceMemberIds,
       });
       closeCreate();
       refreshAfterMutation();
@@ -195,6 +240,8 @@ function CouponsPageContent({
         pointsCost: editForm.pointsCost,
         categoryId: editForm.categoryId || null,
         timeMinutes: editForm.timeMinutes,
+        audience: editForm.audience,
+        audienceMemberIds: editForm.audienceMemberIds,
       });
       setEditingId(null);
       setEditForm(emptyForm);
@@ -234,8 +281,30 @@ function CouponsPageContent({
       pointsCost: reward.pointsCost,
       categoryId: reward.categoryId ?? '',
       timeMinutes: reward.timeMinutes ?? 0,
+      ...audienceFormFromReward(reward),
     });
     setError('');
+  };
+
+  const startApprove = (reward: Reward) => {
+    setApprovingId(reward.id);
+    setApproveAudience(defaultApprovalAudience(reward));
+    setError('');
+  };
+
+  const handleApprove = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approvingId) return;
+    setLoading(true);
+    setError('');
+    try {
+      await approveCouponProposal(approvingId, approveAudience);
+      setApprovingId(null);
+      refreshAfterMutation();
+    } catch (err) {
+      setError(getErrorMessage(err));
+    }
+    setLoading(false);
   };
 
   return (
@@ -249,7 +318,7 @@ function CouponsPageContent({
         )}
       </div>
 
-      {error && !createOpen && !editingReward && (
+      {error && !createOpen && !editingReward && !approvingReward && (
         <div className="error-banner" style={{ marginBottom: '1.5rem' }}>
           {error}
         </div>
@@ -273,9 +342,12 @@ function CouponsPageContent({
                       {t(dict.rewards.proposedBy, { name: reward.proposedBy?.name ?? '' })}
                     </span>
                   </div>
+                  <div style={{ marginTop: '0.45rem' }}>
+                    <CouponAudienceChip audience={reward.audience} members={reward.audienceMembers} />
+                  </div>
                 </div>
                 <div style={{ display: 'flex', gap: '0.5rem' }}>
-                  <button className="btn btn-secondary" onClick={() => handleToggle(reward.id, false)}>{dict.common.approve}</button>
+                  <button className="btn btn-secondary" onClick={() => startApprove(reward)}>{dict.common.approve}</button>
                   <button className="btn btn-danger" onClick={() => handleDelete(reward.id)}>{dict.common.reject}</button>
                 </div>
               </div>
@@ -322,7 +394,7 @@ function CouponsPageContent({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {createdRewards.length === 0 && <p className="text-muted">{dict.rewards.noneYet}</p>}
           {createdRewards.map((reward) => (
-            <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: reward.isActive ? 1 : 0.6, gap: '1rem', flexWrap: 'wrap' }}>
+            <div key={reward.id} className="glass-panel coupon-manage-card" style={{ opacity: reward.isActive ? 1 : 0.6 }}>
               <div>
                 <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                   <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{reward.title}</div>
@@ -337,8 +409,11 @@ function CouponsPageContent({
                     </span>
                   )}
                 </div>
+                <div style={{ marginTop: '0.45rem' }}>
+                  <CouponAudienceChip audience={reward.audience} members={reward.audienceMembers} />
+                </div>
               </div>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+              <div className="coupon-manage-card-actions">
                 <button className="btn btn-outline" onClick={() => startEdit(reward)}>
                   {dict.common.edit}
                 </button>
@@ -356,7 +431,7 @@ function CouponsPageContent({
               </p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                 {familyRewards.map((reward) => (
-                  <div key={reward.id} className="glass-panel" style={{ padding: '1.5rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center', opacity: reward.isActive ? 1 : 0.6, gap: '1rem', flexWrap: 'wrap' }}>
+                  <div key={reward.id} className="glass-panel coupon-manage-card" style={{ opacity: reward.isActive ? 1 : 0.6 }}>
                     <div>
                       <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         <div style={{ fontSize: '1.25rem', fontWeight: 'bold' }}>{reward.title}</div>
@@ -371,8 +446,11 @@ function CouponsPageContent({
                           </span>
                         )}
                       </div>
+                      <div style={{ marginTop: '0.45rem' }}>
+                        <CouponAudienceChip audience={reward.audience} members={reward.audienceMembers} />
+                      </div>
                     </div>
-                    <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <div className="coupon-manage-card-actions">
                       <button className="btn btn-outline" onClick={() => startEdit(reward)}>
                         {dict.common.edit}
                       </button>
@@ -431,6 +509,12 @@ function CouponsPageContent({
                 />
                 <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>{dict.rewards.timeBonusHint}</p>
               </div>
+              <CouponAudiencePicker
+                idPrefix="create-reward"
+                members={familyMembers}
+                value={{ audience: createForm.audience, audienceMemberIds: createForm.audienceMemberIds }}
+                onChange={(audience) => setCreateForm({ ...createForm, ...audience })}
+              />
             </div>
             <div className="modal-footer">
               <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={closeCreate}>
@@ -487,6 +571,12 @@ function CouponsPageContent({
                 />
                 <p className="text-muted" style={{ margin: '0.4rem 0 0', fontSize: '0.85rem' }}>{dict.rewards.timeBonusHint}</p>
               </div>
+              <CouponAudiencePicker
+                idPrefix="edit-reward"
+                members={familyMembers}
+                value={{ audience: editForm.audience, audienceMemberIds: editForm.audienceMemberIds }}
+                onChange={(audience) => setEditForm({ ...editForm, ...audience })}
+              />
             </div>
             <div className="modal-footer">
               <button
@@ -507,6 +597,51 @@ function CouponsPageContent({
           </form>
         </Modal>
       )}
+
+      {approvingReward && (
+        <Modal labelledBy="approve-reward-title" maxWidth="560px">
+          <div className="modal-header">
+            <h2 id="approve-reward-title">{dict.rewards.approveProposal}</h2>
+            <p className="text-muted" style={{ margin: '0.5rem 0 0' }}>
+              {dict.rewards.approveProposalHint}
+            </p>
+            {error && (
+              <div className="error-banner" style={{ marginTop: '1rem' }}>
+                {error}
+              </div>
+            )}
+          </div>
+          <form className="modal-form" onSubmit={handleApprove}>
+            <div className="modal-body" style={{ display: 'grid', gap: '1rem' }}>
+              <div>
+                <strong>{approvingReward.title}</strong>
+                <div className="text-muted" style={{ marginTop: '0.35rem' }}>
+                  {t(dict.rewards.proposedBy, { name: approvingReward.proposedBy?.name ?? '' })}
+                </div>
+              </div>
+              <CouponAudiencePicker
+                idPrefix="approve-reward"
+                members={familyMembers}
+                value={approveAudience}
+                onChange={setApproveAudience}
+              />
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn btn-outline"
+                style={{ flex: 1 }}
+                onClick={() => setApprovingId(null)}
+              >
+                {dict.common.cancel}
+              </button>
+              <button type="submit" className="btn btn-primary" style={{ flex: 2 }} disabled={loading}>
+                {loading ? dict.common.saving : dict.common.approve}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
@@ -520,6 +655,7 @@ export default function RewardsClient(props: {
   redemptions: WalletRedemption[];
   categories: CategoryOption[];
   proposals?: ChildCouponProposal[];
+  familyMembers?: CouponAudienceFamilyMember[];
 }) {
   return (
     <Suspense fallback={null}>

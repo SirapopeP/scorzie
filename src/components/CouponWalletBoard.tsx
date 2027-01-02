@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { markRedemptionUsed, requestRedemption } from '@/lib/actions';
 import CategoryBadge from '@/components/CategoryBadge';
+import CouponAudienceChip from '@/components/CouponAudienceChip';
 import TimeBonusBadge from '@/components/TimeBonusBadge';
 import { useI18n } from '@/components/I18nProvider';
 import { useRefreshAfterMutation } from '@/components/useRefreshAfterMutation';
@@ -22,6 +23,11 @@ type ShopReward = {
   pointsCost: number;
   timeMinutes?: number;
   category?: { slug?: string; name: string } | null;
+  audience?: string | null;
+  audienceMembers?: Array<{
+    userId: string;
+    user?: { id?: string; name: string; avatarConfig?: string | null } | null;
+  }>;
 };
 
 export default function CouponWalletBoard({
@@ -127,6 +133,7 @@ export default function CouponWalletBoard({
             <div key={reward.id} className="glass-panel coupon-shop-card">
               <h3>{reward.title}</h3>
               <CategoryBadge category={reward.category} />
+              <CouponAudienceChip audience={reward.audience} members={reward.audienceMembers} />
               <div className="coupon-shop-cost">
                 {reward.pointsCost} {dict.common.pts}
               </div>

@@ -42,6 +42,7 @@ async function computeSyncVersion(): Promise<string> {
     unusedApprovedRedemptions,
     transactions,
     rewards,
+    rewardAudienceMembers,
     activeRewards,
     proposedRewards,
     tags,
@@ -118,7 +119,12 @@ async function computeSyncVersion(): Promise<string> {
         categoryId: true,
         proposalRejected: true,
         createdAt: true,
+        audience: true,
       },
+    }),
+    prisma.rewardAudienceMember.findMany({
+      orderBy: [{ rewardId: 'asc' }, { userId: 'asc' }],
+      select: { rewardId: true, userId: true },
     }),
     prisma.reward.count({ where: { isActive: true } }),
     prisma.reward.count({
@@ -211,6 +217,7 @@ async function computeSyncVersion(): Promise<string> {
       })),
       active: activeRewards,
       proposed: proposedRewards,
+      audienceMembers: rewardAudienceMembers,
     },
     tags,
     categories: categories.map((category) => ({

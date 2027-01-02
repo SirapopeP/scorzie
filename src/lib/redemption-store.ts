@@ -3,6 +3,7 @@ import { getLocalDateKey } from './dates';
 import { decrementUserPointsIfEnough } from './points';
 import { prisma } from './prisma';
 import { addTimePoolBonusMinutes, removeTimePoolBonusMinutes } from './time-pool-store';
+import { isRewardVisibleToViewer } from './reward-audience';
 import { rewardRequestedReason } from './transaction-reasons';
 
 export const WALLET_REDEMPTION_STATUS = 'APPROVED';
@@ -39,11 +40,20 @@ export async function redeemRewardForUser(
   db: typeof prisma = prisma,
 ): Promise<RedeemedCoupon> {
   return db.$transaction(async (tx) => {
-    const reward = await tx.reward.findUnique({ where: { id: rewardId } });
+    const reward = await tx.reward.findUnique({
+      where: { id: rewardId },
+      include: { audienceMembers: { select: { userId: true } } },
+    });
     if (!reward || !reward.isActive) throw new Error('Reward not found');
 
-    const member = await tx.user.findUnique({ where: { id: userId }, select: { id: true } });
+    const member = await tx.user.findUnique({
+      where: { id: userId },
+      select: { id: true, role: true },
+    });
     if (!member) throw new Error('Family member not found');
+    if (!isRewardVisibleToViewer(reward, member)) {
+      throw new Error('This coupon is not for you');
+    }
 
     await decrementUserPointsIfEnough(tx, member.id, reward.pointsCost);
 

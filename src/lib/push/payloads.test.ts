@@ -9,6 +9,7 @@ import {
   buildMissionSubmittedPayload,
   buildRewardRedeemedPayload,
   buildDollTradeRequestedPayload,
+  buildCouponAvailablePayload,
 } from './payloads.ts';
 
 describe('push payload building', () => {
@@ -61,5 +62,15 @@ describe('push payload building', () => {
     assert.equal(payload.title, 'มีคำขอแลกตุ๊กตา');
     assert.match(payload.body, /มะลิ/);
     assert.equal(payload.url, '/family/child-2');
+  });
+
+  it('sends a new coupon notice to the recipient shop', () => {
+    const payload = buildCouponAvailablePayload('th', {
+      rewardTitle: 'ไอติม',
+      recipientRole: 'CHILD',
+    });
+    assert.equal(payload.title, 'มีคูปองใหม่ในร้าน');
+    assert.match(payload.body, /ไอติม/);
+    assert.equal(payload.url, '/child/rewards?tab=wallet');
   });
 });

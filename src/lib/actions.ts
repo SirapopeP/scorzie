@@ -26,9 +26,23 @@ import { schedulePushNotification } from './push/schedule';
 import {
   notifyChildCouponUsed,
   notifyChildRewardRedeemed,
+  notifyCouponAvailable,
   notifyMissionApproved,
   notifyMissionSubmitted,
 } from './push/events';
+import {
+  audienceMemberIdsFromReward,
+  defaultAudienceForChildProposal,
+  defaultAudienceForParentCreate,
+  defaultAudienceForProposalApproval,
+  normalizeRewardAudience,
+  rewardAudienceWhereForViewer,
+  type RewardAudienceInput,
+} from './reward-audience';
+import {
+  replaceRewardAudienceMembers,
+  resolveRewardAudienceWrite,
+} from './reward-audience-store';
 
 function normalizeOptionalText(value?: string | null) {
   const trimmed = value?.trim();
@@ -349,17 +363,30 @@ export async function getRewardCategories() {
   return getActiveCategories('REWARD');
 }
 
+const rewardAudienceInclude = {
+  audienceMembers: {
+    select: {
+      userId: true,
+      user: { select: { id: true, name: true, role: true, avatarConfig: true } },
+    },
+  },
+} as const;
+
 export async function getRewards(activeOnly = false) {
   const session = await requireSession();
   const onlyActive = session.role === 'PARENT' ? activeOnly : true;
+  const shopWhere = onlyActive
+    ? { isActive: true, ...rewardAudienceWhereForViewer(session) }
+    : undefined;
 
   return prisma.reward.findMany({
-    where: onlyActive ? { isActive: true } : undefined,
+    where: shopWhere,
     orderBy: { pointsCost: 'asc' },
     include: {
       proposedBy: { select: namedUserSelect },
       createdBy: { select: namedUserSelect },
       category: { select: { id: true, slug: true, name: true, defaultPoints: true } },
+      ...rewardAudienceInclude,
     },
   });
 }
@@ -381,6 +408,8 @@ export async function createReward(data: {
   imageUrl?: string;
   categoryId?: string | null;
   timeMinutes?: number;
+  audience?: string | null;
+  audienceMemberIds?: string[] | null;
 }) {
   const parent = await requireParent();
   const title = data.title.trim();
@@ -391,18 +420,38 @@ export async function createReward(data: {
 
   const timeMinutes = parseTimeBonusMinutes(data.timeMinutes);
   const categoryId = await resolveCategoryId(data.categoryId, 'REWARD');
+  const audienceWrite = await resolveRewardAudienceWrite(data, {
+    audience: defaultAudienceForParentCreate(),
+  });
 
-  await prisma.reward.create({
-    data: {
-      title,
-      pointsCost: data.pointsCost,
-      imageUrl: data.imageUrl,
-      categoryId,
-      timeMinutes,
-      createdById: parent.id,
-    },
+  const created = await prisma.$transaction(async (tx) => {
+    const reward = await tx.reward.create({
+      data: {
+        title,
+        pointsCost: data.pointsCost,
+        imageUrl: data.imageUrl,
+        categoryId,
+        timeMinutes,
+        createdById: parent.id,
+        audience: audienceWrite.audience,
+      },
+    });
+    await replaceRewardAudienceMembers(
+      tx,
+      reward.id,
+      audienceWrite.audience,
+      audienceWrite.audienceMemberIds,
+    );
+    return reward;
   });
   revalidateApp();
+  schedulePushNotification(() =>
+    notifyCouponAvailable({
+      actorId: parent.id,
+      rewardId: created.id,
+      rewardTitle: created.title,
+    }),
+  );
 }
 
 export async function updateReward(data: {
@@ -411,11 +460,16 @@ export async function updateReward(data: {
   pointsCost: number;
   categoryId?: string | null;
   timeMinutes?: number;
+  audience?: string | null;
+  audienceMemberIds?: string[] | null;
 }) {
   await requireParent();
   if (!data.id?.trim()) throw new Error('Reward is required');
 
-  const reward = await prisma.reward.findUnique({ where: { id: data.id } });
+  const reward = await prisma.reward.findUnique({
+    where: { id: data.id },
+    include: { audienceMembers: { select: { userId: true } } },
+  });
   if (!reward) throw new Error('Reward not found');
 
   const title = data.title.trim();
@@ -426,15 +480,28 @@ export async function updateReward(data: {
 
   const timeMinutes = parseTimeBonusMinutes(data.timeMinutes);
   const categoryId = await resolveCategoryId(data.categoryId, 'REWARD', reward.categoryId);
+  const audienceWrite = await resolveRewardAudienceWrite(data, {
+    audience: normalizeRewardAudience(reward.audience),
+    audienceMemberIds: audienceMemberIdsFromReward(reward),
+  });
 
-  await prisma.reward.update({
-    where: { id: reward.id },
-    data: {
-      title,
-      pointsCost: data.pointsCost,
-      categoryId,
-      timeMinutes,
-    },
+  await prisma.$transaction(async (tx) => {
+    await tx.reward.update({
+      where: { id: reward.id },
+      data: {
+        title,
+        pointsCost: data.pointsCost,
+        categoryId,
+        timeMinutes,
+        audience: audienceWrite.audience,
+      },
+    });
+    await replaceRewardAudienceMembers(
+      tx,
+      reward.id,
+      audienceWrite.audience,
+      audienceWrite.audienceMemberIds,
+    );
   });
   revalidateApp();
 }
@@ -452,16 +519,26 @@ export async function proposeReward(data: {
   }
 
   const categoryId = await resolveCategoryId(data.categoryId, 'REWARD');
+  const audienceWrite = defaultAudienceForChildProposal(child.id);
 
-  await prisma.reward.create({
-    data: {
-      title,
-      pointsCost: data.pointsCost,
-      isActive: false,
-      proposedById: child.id,
-      createdById: child.id,
-      categoryId,
-    },
+  await prisma.$transaction(async (tx) => {
+    const reward = await tx.reward.create({
+      data: {
+        title,
+        pointsCost: data.pointsCost,
+        isActive: false,
+        proposedById: child.id,
+        createdById: child.id,
+        categoryId,
+        audience: audienceWrite.audience,
+      },
+    });
+    await replaceRewardAudienceMembers(
+      tx,
+      reward.id,
+      audienceWrite.audience,
+      audienceWrite.audienceMemberIds,
+    );
   });
   revalidateApp();
 }
@@ -499,16 +576,78 @@ export async function rejectCouponProposal(id: string) {
   revalidateApp();
 }
 
-export async function toggleRewardActive(id: string, isActive: boolean) {
-  await requireParent();
-  const reward = await prisma.reward.findUnique({ where: { id }, select: { id: true } });
+export async function approveCouponProposal(
+  id: string,
+  audienceInput?: RewardAudienceInput,
+) {
+  const parent = await requireParent();
+  const reward = await prisma.reward.findUnique({
+    where: { id },
+    include: { audienceMembers: { select: { userId: true } } },
+  });
   if (!reward) throw new Error('Reward not found');
+  if (!reward.proposedById || reward.isActive || reward.proposalRejected) {
+    throw new Error('Reward not found');
+  }
+
+  const audienceWrite = await resolveRewardAudienceWrite(
+    audienceInput,
+    defaultAudienceForProposalApproval(reward.proposedById),
+  );
+
+  await prisma.$transaction(async (tx) => {
+    await tx.reward.update({
+      where: { id: reward.id },
+      data: {
+        isActive: true,
+        audience: audienceWrite.audience,
+      },
+    });
+    await replaceRewardAudienceMembers(
+      tx,
+      reward.id,
+      audienceWrite.audience,
+      audienceWrite.audienceMemberIds,
+    );
+  });
+  revalidateApp();
+  schedulePushNotification(() =>
+    notifyCouponAvailable({
+      actorId: parent.id,
+      rewardId: reward.id,
+      rewardTitle: reward.title,
+    }),
+  );
+}
+
+export async function toggleRewardActive(id: string, isActive: boolean) {
+  const parent = await requireParent();
+  const reward = await prisma.reward.findUnique({
+    where: { id },
+    select: { id: true, title: true, isActive: true, proposedById: true, proposalRejected: true },
+  });
+  if (!reward) throw new Error('Reward not found');
+
+  if (isActive && reward.proposedById && !reward.isActive && !reward.proposalRejected) {
+    await approveCouponProposal(id);
+    return;
+  }
 
   await prisma.reward.update({
     where: { id },
     data: { isActive },
   });
   revalidateApp();
+
+  if (isActive && !reward.isActive) {
+    schedulePushNotification(() =>
+      notifyCouponAvailable({
+        actorId: parent.id,
+        rewardId: reward.id,
+        rewardTitle: reward.title,
+      }),
+    );
+  }
 }
 
 // --- Redemptions ---
