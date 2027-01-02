@@ -9,6 +9,8 @@ export function revalidateAppPaths() {
   revalidatePath('/parent/rewards');
   revalidatePath('/parent/missions');
   revalidatePath('/parent/family');
+  revalidatePath('/family');
+  revalidatePath('/family', 'layout');
   revalidatePath('/child');
   revalidatePath('/child/missions');
   revalidatePath('/child/rewards');

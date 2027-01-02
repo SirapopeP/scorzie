@@ -1,6 +1,8 @@
 import { prisma } from '../prisma';
 import {
   buildCouponUsedPayload,
+  buildDollTradeRequestedPayload,
+  buildDollTradeResolvedPayload,
   buildMissionApprovedPayload,
   buildMissionSubmittedPayload,
   buildRewardRedeemedPayload,
@@ -81,6 +83,32 @@ export async function notifyChildCouponUsed(input: {
       childName: input.ownerName,
       rewardTitle: input.rewardTitle,
       timeMinutes: input.timeMinutes,
+    }),
+  );
+}
+
+export async function notifyDollTradeRequested(input: {
+  recipientId: string;
+  fromName: string;
+}): Promise<void> {
+  await sendPushToUsers([input.recipientId], (locale) =>
+    buildDollTradeRequestedPayload(locale, {
+      fromName: input.fromName,
+      recipientId: input.recipientId,
+    }),
+  );
+}
+
+export async function notifyDollTradeResolved(input: {
+  recipientId: string;
+  actorName: string;
+  accepted: boolean;
+}): Promise<void> {
+  await sendPushToUsers([input.recipientId], (locale) =>
+    buildDollTradeResolvedPayload(locale, {
+      actorName: input.actorName,
+      accepted: input.accepted,
+      recipientId: input.recipientId,
     }),
   );
 }

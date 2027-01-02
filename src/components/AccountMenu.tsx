@@ -98,6 +98,9 @@ export default function AccountMenu({
               <strong>{name}</strong>
             </div>
           </div>
+          <Link href="/family" className="btn btn-outline account-menu-item" onClick={() => setOpen(false)}>
+            {dict.nav.family}
+          </Link>
           <Link href="/minigame" className="btn btn-outline account-menu-item" onClick={() => setOpen(false)}>
             {dict.nav.minigame}
           </Link>

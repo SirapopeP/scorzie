@@ -31,6 +31,12 @@ export function proxy(request: NextRequest) {
     }
   }
 
+  if (pathname === '/family' || pathname.startsWith('/family/')) {
+    if (!session) {
+      return NextResponse.redirect(new URL('/', request.url));
+    }
+  }
+
   return NextResponse.next();
 }
 
@@ -42,5 +48,7 @@ export const config = {
     '/overview/:path*',
     '/minigame',
     '/minigame/:path*',
+    '/family',
+    '/family/:path*',
   ],
 };

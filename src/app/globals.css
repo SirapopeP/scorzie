@@ -739,7 +739,7 @@ body {
   text-align: center;
 }
 
-.app-bottom-nav-item span {
+.app-bottom-nav-item > span:last-child {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3052,4 +3052,139 @@ button.minigame-collection-card {
     padding: 1.15rem 1.1rem 1.1rem;
     border-radius: 22px;
   }
+}
+
+.family-member-link {
+  color: inherit;
+  text-decoration: none;
+  min-width: 0;
+}
+
+.family-readonly-hint {
+  margin: -0.4rem 0 1.25rem;
+}
+
+.family-profile-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+.family-profile-hero {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  padding: 1.25rem;
+}
+
+.family-profile-hero h1 {
+  margin: 0 0 0.25rem;
+}
+
+.family-missing-line {
+  margin: 0 0 0.85rem;
+  color: var(--text-secondary);
+}
+
+.family-trade-notice {
+  padding: 0.9rem 1rem;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+.family-trade-hint {
+  color: var(--primary);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.minigame-collection-card.is-tradeable-missing {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--primary) 45%, var(--surface-border));
+}
+
+.doll-trade-board {
+  padding: 1.15rem;
+  margin-bottom: 1.25rem;
+  display: grid;
+  gap: 0.85rem;
+}
+
+.doll-trade-board h2,
+.doll-trade-group h3 {
+  margin: 0;
+}
+
+.doll-trade-group {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.doll-trade-card {
+  display: grid;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  border-radius: 14px;
+  background: var(--panel);
+}
+
+.doll-trade-card p,
+.doll-trade-history {
+  margin: 0;
+}
+
+.doll-trade-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.doll-trade-picker {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.doll-trade-option {
+  display: flex;
+  gap: 0.55rem;
+  align-items: flex-start;
+  padding: 0.65rem 0.75rem;
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.doll-trade-option.is-needed {
+  outline: 2px solid color-mix(in srgb, var(--primary) 55%, transparent);
+}
+
+.nav-trade-badge {
+  display: inline-flex;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  margin-left: 0.35rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--warning);
+  color: #fff;
+  font-size: 0.7rem;
+  line-height: 1.15rem;
+  justify-content: center;
+}
+
+.app-bottom-nav-icon {
+  position: relative;
+  display: inline-flex;
+  overflow: visible;
+}
+
+.app-bottom-nav-icon .nav-trade-badge {
+  position: absolute;
+  top: -0.4rem;
+  right: -0.7rem;
+  margin-left: 0;
+  overflow: visible;
+  z-index: 1;
 }

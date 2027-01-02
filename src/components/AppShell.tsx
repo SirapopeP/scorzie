@@ -16,6 +16,7 @@ export default function AppShell({
   avatarConfig,
   pointsBalance,
   highlightOverview = false,
+  pendingTradeCount = 0,
   children,
 }: {
   role: AppRole;
@@ -25,6 +26,7 @@ export default function AppShell({
   avatarConfig: string | null;
   pointsBalance: number;
   highlightOverview?: boolean;
+  pendingTradeCount?: number;
   children: React.ReactNode;
 }) {
   const { dict, t } = useI18n();
@@ -47,6 +49,7 @@ export default function AppShell({
             {navItems.map((item) => {
               const isOverview = item.href === '/overview';
               const className = highlightOverview && isOverview ? 'btn btn-primary' : 'btn btn-outline';
+              const showTradeBadge = item.href === '/family' && pendingTradeCount > 0;
               return (
                 <Link
                   key={item.href}
@@ -55,6 +58,11 @@ export default function AppShell({
                   style={{ padding: '0.5rem 1rem' }}
                 >
                   {item.label}
+                  {showTradeBadge ? (
+                    <span className="nav-trade-badge" aria-label={t(dict.family.pendingTradeBadge, { count: pendingTradeCount })}>
+                      {pendingTradeCount}
+                    </span>
+                  ) : null}
                 </Link>
               );
             })}
@@ -103,7 +111,7 @@ export default function AppShell({
       </header>
 
       <main className="container app-shell-main">{children}</main>
-      <MobileBottomNav role={role} />
+      <MobileBottomNav role={role} pendingTradeCount={pendingTradeCount} />
     </div>
   );
 }

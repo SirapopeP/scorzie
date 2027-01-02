@@ -49,6 +49,8 @@ async function computeSyncVersion(): Promise<string> {
     clawCabinet,
     clawPlays,
     dollCatches,
+    dollCatchOwners,
+    dollTrades,
     timePools,
   ] = await Promise.all([
     prisma.user.findMany({
@@ -151,6 +153,14 @@ async function computeSyncVersion(): Promise<string> {
       _count: { _all: true },
       _max: { caughtAt: true },
     }),
+    prisma.dollCatch.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true, userId: true },
+    }),
+    prisma.dollTrade.findMany({
+      orderBy: { id: 'asc' },
+      select: { id: true, status: true, resolvedAt: true },
+    }),
     prisma.timePool.findMany({
       orderBy: { userId: 'asc' },
       select: {
@@ -223,7 +233,13 @@ async function computeSyncVersion(): Promise<string> {
       catches: {
         count: dollCatches._count._all,
         caughtAt: toMillis(dollCatches._max.caughtAt),
+        owners: dollCatchOwners,
       },
+      trades: dollTrades.map((trade) => ({
+        id: trade.id,
+        status: trade.status,
+        resolvedAt: toMillis(trade.resolvedAt),
+      })),
     },
     timePools: timePools.map((pool) => ({
       ...pool,

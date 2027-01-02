@@ -13,6 +13,7 @@ const PRE_PROPOSAL_MIGRATION = '20261230010000_reward_created_by';
 const PROPOSAL_MIGRATION = '20261231010000_reward_proposal_status';
 const CLAW_MIGRATION = '20261231020000_claw_multi_cabinet';
 const FIT_LOCK_MIGRATION = '20270101010000_claw_fit_lock_theme';
+const DOLL_TRADE_MIGRATION = '20270102010000_doll_trades';
 const FAILED_PROPOSAL_CHECKSUM = '70c6b97e04a330fa7580a69ca3a73a4ab6ed103bcd160be6ef94a28f7c394b04';
 
 function runPrepareDb(databaseUrl: string) {
@@ -258,9 +259,11 @@ describe('prod-like claw migration after failed proposal deploy', { concurrency:
     }
     assert.equal(migrated.tables.includes('DollCollection'), true);
     assert.equal(migrated.tables.includes('ClawCabinetLock'), true);
+    assert.equal(migrated.tables.includes('DollTrade'), true);
     assert.equal(migrated.applied.includes(PROPOSAL_MIGRATION), true);
     assert.equal(migrated.applied.includes(CLAW_MIGRATION), true);
     assert.equal(migrated.applied.includes(FIT_LOCK_MIGRATION), true);
+    assert.equal(migrated.applied.includes(DOLL_TRADE_MIGRATION), true);
     assertNoDrift(databaseUrl);
 
     const second = runPrepareDb(databaseUrl);

@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
+import { loadPendingTradeCount } from '@/lib/app-shell-data';
 
 export default async function ParentLayout({
   children,
@@ -13,6 +14,8 @@ export default async function ParentLayout({
     redirect('/');
   }
 
+  const pendingTradeCount = await loadPendingTradeCount();
+
   return (
     <AppShell
       role="PARENT"
@@ -21,6 +24,7 @@ export default async function ParentLayout({
       bio={session.bio}
       avatarConfig={session.avatarConfig}
       pointsBalance={session.pointsBalance}
+      pendingTradeCount={pendingTradeCount}
     >
       {children}
     </AppShell>

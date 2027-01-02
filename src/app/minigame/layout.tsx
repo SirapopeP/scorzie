@@ -1,6 +1,7 @@
 import { getSession } from '@/lib/auth-actions';
 import { redirect } from 'next/navigation';
 import AppShell from '@/components/AppShell';
+import { loadPendingTradeCount } from '@/lib/app-shell-data';
 
 export default async function MinigameLayout({
   children,
@@ -13,6 +14,8 @@ export default async function MinigameLayout({
     redirect('/');
   }
 
+  const pendingTradeCount = await loadPendingTradeCount();
+
   return (
     <AppShell
       role={session.role}
@@ -21,6 +24,7 @@ export default async function MinigameLayout({
       bio={session.bio}
       avatarConfig={session.avatarConfig}
       pointsBalance={session.pointsBalance}
+      pendingTradeCount={pendingTradeCount}
     >
       {children}
     </AppShell>

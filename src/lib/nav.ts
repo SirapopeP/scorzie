@@ -37,7 +37,7 @@ export function getNavItems(role: AppRole, dict: Dictionary): NavItem[] {
         match: 'prefix',
       },
       {
-        href: '/parent/family',
+        href: '/family',
         label: dict.nav.family,
         shortLabel: dict.nav.familyShort,
         icon: 'family',
@@ -73,6 +73,13 @@ export function getNavItems(role: AppRole, dict: Dictionary): NavItem[] {
       label: dict.nav.rewards,
       shortLabel: dict.nav.rewardsShort,
       icon: 'rewards',
+      match: 'prefix',
+    },
+    {
+      href: '/family',
+      label: dict.nav.family,
+      shortLabel: dict.nav.familyShort,
+      icon: 'family',
       match: 'prefix',
     },
     {
