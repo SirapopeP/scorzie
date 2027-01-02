@@ -8,12 +8,18 @@ import {
   type SceneId,
   type SceneSelection,
 } from '@/lib/scene';
+import CouponsScene from './CouponsScene';
+import FamilyScene from './FamilyScene';
 import HomeScene from './HomeScene';
+import MinigameScene from './MinigameScene';
 import MissionsScene from './MissionsScene';
 
 const SCENE_VIEWS: Record<SceneId, (props: { uid: string }) => ReactNode> = {
   home: HomeScene,
   missions: MissionsScene,
+  coupons: CouponsScene,
+  family: FamilyScene,
+  minigame: MinigameScene,
 };
 
 function applySceneAttributes(selection: SceneSelection) {

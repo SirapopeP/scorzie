@@ -63,17 +63,31 @@ export function SceneStars() {
   );
 }
 
-export function SceneSunMoon({ uid, cx, cy }: { uid: string; cx: number; cy: number }) {
+export function SceneSunMoon({
+  uid,
+  cx,
+  cy,
+  sunR = 74,
+  moonR = 58,
+  glowR = 168,
+}: {
+  uid: string;
+  cx: number;
+  cy: number;
+  sunR?: number;
+  moonR?: number;
+  glowR?: number;
+}) {
   return (
     <g className="scene-layer scene-layer-sun">
       <g className="scene-sun-rise">
-        <circle className="scene-sun-glow" cx={cx} cy={cy} r="168" fill={`url(#${uid}-sun-glow)`} />
-        <circle className="scene-sun-disc" cx={cx} cy={cy} r="74" />
+        <circle className="scene-sun-glow" cx={cx} cy={cy} r={glowR} fill={`url(#${uid}-sun-glow)`} />
+        <circle className="scene-sun-disc" cx={cx} cy={cy} r={sunR} />
         <g className="scene-moon">
-          <circle className="scene-moon-disc" cx={cx} cy={cy} r="58" />
-          <circle className="scene-moon-crater" cx={cx - 16} cy={cy - 10} r="8" />
-          <circle className="scene-moon-crater" cx={cx + 14} cy={cy + 8} r="5.5" />
-          <circle className="scene-moon-crater" cx={cx + 4} cy={cy - 20} r="4" />
+          <circle className="scene-moon-disc" cx={cx} cy={cy} r={moonR} />
+          <circle className="scene-moon-crater" cx={cx - moonR * 0.28} cy={cy - moonR * 0.17} r={moonR * 0.14} />
+          <circle className="scene-moon-crater" cx={cx + moonR * 0.24} cy={cy + moonR * 0.14} r={moonR * 0.1} />
+          <circle className="scene-moon-crater" cx={cx + moonR * 0.07} cy={cy - moonR * 0.34} r={moonR * 0.07} />
         </g>
       </g>
     </g>
@@ -160,6 +174,106 @@ export function SceneWater({ uid, horizon = 548 }: { uid: string; horizon?: numb
       <ellipse className="scene-shimmer scene-shimmer-a" cx="720" cy={horizon + 46} rx="210" ry="10" />
       <ellipse className="scene-shimmer scene-shimmer-b" cx="640" cy={horizon + 92} rx="150" ry="7" />
       <ellipse className="scene-shimmer scene-shimmer-c" cx="800" cy={horizon + 138} rx="180" ry="8" />
+    </g>
+  );
+}
+
+export function RoundTree({
+  x,
+  y,
+  scale = 1,
+  tone = 'near',
+}: {
+  x: number;
+  y: number;
+  scale?: number;
+  tone?: 'far' | 'mid' | 'near';
+}) {
+  return (
+    <g className={`scene-round-tree scene-pine-${tone}`} transform={`translate(${x} ${y}) scale(${scale})`}>
+      <rect className="scene-pine-trunk" x="-3" y="-22" width="6" height="22" rx="1" />
+      <circle cx="0" cy="-38" r="22" />
+      <circle cx="-12" cy="-28" r="14" />
+      <circle cx="13" cy="-30" r="15" />
+    </g>
+  );
+}
+
+export function CozyHouse({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+  return (
+    <g className="scene-house" transform={`translate(${x} ${y}) scale(${scale})`}>
+      <rect className="scene-house-wall" x="-46" y="-52" width="92" height="52" rx="3" />
+      <polygon className="scene-house-roof" points="-56,-50 0,-92 56,-50" />
+      <rect className="scene-house-chimney" x="22" y="-86" width="12" height="28" rx="1" />
+      <rect className="scene-house-door" x="-10" y="-28" width="20" height="28" rx="2" />
+      <rect className="scene-house-window" x="-34" y="-38" width="16" height="14" rx="1.5" />
+      <rect className="scene-house-window" x="18" y="-38" width="16" height="14" rx="1.5" />
+      <g className="scene-smoke-anchor" transform="translate(28 -88)">
+        <circle className="scene-smoke scene-smoke-a" cx="0" cy="0" r="6" />
+        <circle className="scene-smoke scene-smoke-b" cx="4" cy="-8" r="8" />
+        <circle className="scene-smoke scene-smoke-c" cx="-2" cy="-16" r="10" />
+      </g>
+    </g>
+  );
+}
+
+export function Fence({ x, y, posts = 7 }: { x: number; y: number; posts?: number }) {
+  return (
+    <g className="scene-fence" transform={`translate(${x} ${y})`}>
+      <rect x="0" y="-16" width={posts * 16} height="3" rx="1" />
+      <rect x="0" y="-8" width={posts * 16} height="3" rx="1" />
+      {Array.from({ length: posts }, (_, index) => (
+        <rect key={index} x={index * 16} y="-22" width="3.5" height="22" rx="1" />
+      ))}
+    </g>
+  );
+}
+
+export function FerrisWheel({ x, y, scale = 1 }: { x: number; y: number; scale?: number }) {
+  const cabins = [0, 45, 90, 135, 180, 225, 270, 315];
+  return (
+    <g className="scene-wheel" transform={`translate(${x} ${y}) scale(${scale})`}>
+      <polygon className="scene-wheel-stand" points="-18,78 0,8 18,78" />
+      <circle className="scene-wheel-rim" cx="0" cy="0" r="62" />
+      <circle className="scene-wheel-hub" cx="0" cy="0" r="6" />
+      {cabins.map((angle) => {
+        const rad = (angle * Math.PI) / 180;
+        const cx = Math.cos(rad) * 62;
+        const cy = Math.sin(rad) * 62;
+        return (
+          <g key={angle}>
+            <line className="scene-wheel-spoke" x1="0" y1="0" x2={cx} y2={cy} />
+            <rect className="scene-wheel-cabin" x={cx - 6} y={cy - 5} width="12" height="10" rx="2" />
+          </g>
+        );
+      })}
+    </g>
+  );
+}
+
+export function TwinkleStars() {
+  const stars: Array<[number, number, number, string]> = [
+    [120, 64, 1.7, 'scene-twinkle-a'],
+    [240, 108, 1.2, 'scene-twinkle-b'],
+    [380, 48, 1.9, 'scene-twinkle-c'],
+    [520, 92, 1.3, 'scene-twinkle-a'],
+    [680, 40, 1.6, 'scene-twinkle-b'],
+    [820, 78, 1.4, 'scene-twinkle-c'],
+    [980, 52, 1.8, 'scene-twinkle-a'],
+    [1120, 96, 1.2, 'scene-twinkle-b'],
+    [1280, 44, 1.7, 'scene-twinkle-c'],
+    [180, 168, 1.1, 'scene-twinkle-b'],
+    [740, 150, 1.3, 'scene-twinkle-a'],
+    [1040, 176, 1.2, 'scene-twinkle-c'],
+    [1360, 132, 1.4, 'scene-twinkle-b'],
+    [60, 120, 1.1, 'scene-twinkle-c'],
+  ];
+
+  return (
+    <g className="scene-stars scene-stars-always">
+      {stars.map(([cx, cy, r, twinkle], index) => (
+        <circle key={index} className={`scene-star ${twinkle}`} cx={cx} cy={cy} r={r} />
+      ))}
     </g>
   );
 }

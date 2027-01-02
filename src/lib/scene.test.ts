@@ -7,25 +7,12 @@ import {
 } from './scene.ts';
 
 describe('scene route mapping', () => {
-  it('exposes the phase 1 scene ids', () => {
-    assert.deepEqual([...SCENE_IDS], ['home', 'missions']);
+  it('exposes every illustrated scene id', () => {
+    assert.deepEqual([...SCENE_IDS], ['home', 'missions', 'coupons', 'family', 'minigame']);
   });
 
-  it('uses the home lake scene on dashboards, login, and phase 2 fallbacks', () => {
-    for (const path of [
-      '/',
-      '/parent',
-      '/child',
-      '/parent/rewards',
-      '/child/rewards',
-      '/family',
-      '/family/user-1',
-      '/overview',
-      '/minigame',
-      '/minigame/collection',
-      '/parent/minigame',
-      '/parent/family',
-    ]) {
+  it('uses the home lake scene on login, dashboards, overview, and unknown routes', () => {
+    for (const path of ['/', '/parent', '/child', '/overview', '/overview?month=2026-12', '/not-a-page']) {
       assert.equal(resolveSceneForPath(path), 'home', path);
     }
   });
@@ -35,6 +22,24 @@ describe('scene route mapping', () => {
     assert.equal(resolveSceneForPath('/child/missions'), 'missions');
     assert.equal(resolveSceneForPath('/parent/missions/history'), 'missions');
     assert.equal(resolveSceneForPath('/child/missions?tab=mine'), 'missions');
+  });
+
+  it('uses the sunset lake scene on coupon routes', () => {
+    assert.equal(resolveSceneForPath('/parent/rewards'), 'coupons');
+    assert.equal(resolveSceneForPath('/child/rewards'), 'coupons');
+    assert.equal(resolveSceneForPath('/child/rewards?tab=wallet'), 'coupons');
+  });
+
+  it('uses the hillside house scene on family pages and member profiles', () => {
+    assert.equal(resolveSceneForPath('/family'), 'family');
+    assert.equal(resolveSceneForPath('/family/user-1'), 'family');
+    assert.equal(resolveSceneForPath('/parent/family'), 'family');
+  });
+
+  it('uses the night fair scene on minigame lobby, collection, and admin', () => {
+    assert.equal(resolveSceneForPath('/minigame'), 'minigame');
+    assert.equal(resolveSceneForPath('/minigame/collection'), 'minigame');
+    assert.equal(resolveSceneForPath('/parent/minigame'), 'minigame');
   });
 
   it('hides the decorative scene on the claw machine play view', () => {
